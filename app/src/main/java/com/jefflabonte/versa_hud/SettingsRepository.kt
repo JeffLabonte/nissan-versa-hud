@@ -11,15 +11,20 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-open class SettingsRepository(private val context: Context) {
+interface SettingsRepository {
+    val lastDeviceAddress: Flow<String?>
+    suspend fun saveLastDeviceAddress(address: String)
+}
+
+class DataStoreSettingsRepository(private val context: Context) : SettingsRepository {
     private val LAST_DEVICE_ADDRESS = stringPreferencesKey("last_device_address")
 
-    open val lastDeviceAddress: Flow<String?> = context.dataStore.data
+    override val lastDeviceAddress: Flow<String?> = context.dataStore.data
         .map { preferences ->
             preferences[LAST_DEVICE_ADDRESS]
         }
 
-    open suspend fun saveLastDeviceAddress(address: String) {
+    override suspend fun saveLastDeviceAddress(address: String) {
         context.dataStore.edit { preferences ->
             preferences[LAST_DEVICE_ADDRESS] = address
         }

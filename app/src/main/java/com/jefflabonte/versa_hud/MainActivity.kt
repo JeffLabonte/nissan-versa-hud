@@ -218,6 +218,7 @@ fun InfoScreen(tripDistance: String, avgSpeed: String, drivingTime: String) {
     InfoItem(label = "Average Speed", value = avgSpeed)
     Spacer(modifier = Modifier.height(24.dp))
     InfoItem(label = "Driving Time", value = drivingTime)
+    Spacer(modifier = Modifier.height(24.dp))
   }
 }
 

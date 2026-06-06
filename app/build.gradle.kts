@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kapt)
     id("jacoco")
 }
 
@@ -10,12 +12,12 @@ jacoco {
 
 android {
     namespace = "com.jefflabonte.versa_hud"
-    compileSdk = 37
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.jefflabonte.versa_hud"
-        minSdk = 23
-        targetSdk = 37
+        minSdk = 26
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
@@ -31,14 +33,23 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
+    kotlin {
+        jvmToolchain(11)
+    }
+
     buildFeatures {
         compose = true
     }
-  buildToolsVersion = "37.0.0"
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -56,7 +67,18 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.datastore.preferences)
 
+    // Room Database
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    kapt(libs.androidx.room.compiler)
+
+    // Coroutines
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.core)
+
     testImplementation(libs.junit)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -76,15 +98,15 @@ tasks.register<JacocoReport>("jacocoTestReport") {
 
     val fileFilter = listOf("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*")
 
-    val debugTree = fileTree("${project.buildDir}/intermediates/javac/debug") {
+    val debugTree = fileTree("${project.layout.buildDirectory.get()}/intermediates/javac/debug") {
         setExcludes(fileFilter)
     }
 
-    val kotlinDebugTree = fileTree("${project.buildDir}/tmp/kotlin-classes/debug") {
+    val kotlinDebugTree = fileTree("${project.layout.buildDirectory.get()}/tmp/kotlin-classes/debug") {
         setExcludes(fileFilter)
     }
 
     classDirectories.setFrom(files(listOf(debugTree, kotlinDebugTree)))
     sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
-    executionData.setFrom(fileTree(project.buildDir).include("**/testDebugUnitTest.exec", "**/jacoco/*.exec"))
+    executionData.setFrom(fileTree(project.layout.buildDirectory.get()).include("**/testDebugUnitTest.exec", "**/jacoco/*.exec"))
 }

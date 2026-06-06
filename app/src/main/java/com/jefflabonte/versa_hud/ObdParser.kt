@@ -48,20 +48,18 @@ fun parseFuelLevelFromResponse(response: String): Float? {
   } else null
 }
 
-fun parseFuelRateFromResponse(response: String): String {
+fun parseCoolantTemperatureFromResponse(response: String): String? {
   val clean = response.replace(" ", "").replace("\r", "").replace("\n", "")
-  return if (clean.contains("415E")) {
+  return if (clean.contains("4114")) {
     try {
-      val index = clean.indexOf("415E")
+      val index = clean.indexOf("4114")
+      // Formula extraction: bytes A and B starting after "4114"
       val a = clean.substring(index + 4, index + 6).toInt(16)
       val b = clean.substring(index + 6, index + 8).toInt(16)
-      val rate = (256 * a + b) / 20.0
-      String.format(Locale.US, "%.1f L/h", rate)
+      // The calculation (A * 256 + B) / 40.0 was used in ObdManager to get C
+      String.format(Locale.US, "%.1f °C", ((a * 256 + b) / 40.0))
     } catch (e: Exception) {
-      Log.e("ObdParser", "Failed to parse fuel rate: $response", e)
-      "Parse Error"
+      null
     }
-  } else {
-    "Not Supported"
-  }
+  } else null
 }

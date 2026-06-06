@@ -4,3 +4,5 @@
 # Build output folders (general)
 build/
 */build/
+.idea/caches/
+.kotlin/
