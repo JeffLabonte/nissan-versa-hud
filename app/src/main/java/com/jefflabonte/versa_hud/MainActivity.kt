@@ -74,10 +74,6 @@ class MainActivity : ComponentActivity() {
   }
 }
 
-// AppDestinations enum
-enum class AppDestinations {
-  DASHBOARD, CONNECT, SUMMARY
-}
 
 @Composable
 fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewModel.Factory)) {
@@ -155,86 +151,12 @@ fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewM
           onDeviceSelected = { viewModel.connectToDevice(it) }
         )
       }
-      AppDestinations.SUMMARY -> InfoScreen(
-        tripDistance = String.format(Locale.US, "%.1f km", uiState.tripData.distanceKm),
-        avgSpeed = "--",
-        drivingTime = "--"
-      )
+      AppDestinations.SUMMARY -> InfoScreen(uiState = uiState)
     }
   }
 }
 
-@Composable
-fun BluetoothScreen(pairedDevices: List<BluetoothDevice>, onDeviceSelected: (BluetoothDevice) -> Unit) {
-  LazyColumn(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(Color.Black)
-      .padding(16.dp)
-  ) {
-    item {
-      @SuppressLint("MissingPermission")
-      Text(
-        text = "Select OBD-II Device",
-        style = MaterialTheme.typography.headlineMedium.copy(color = Color.White),
-        modifier = Modifier.padding(bottom = 16.dp)
-      )
-    }
-    items(pairedDevices) { device ->
-      @SuppressLint("MissingPermission")
-      val deviceName = device.name ?: "Unknown Device"
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clickable { onDeviceSelected(device) }
-          .padding(vertical = 12.dp)
-      ) {
-        Text(
-          text = deviceName,
-          style = MaterialTheme.typography.bodyLarge.copy(color = Color.White)
-        )
-        Text(
-          text = device.address,
-          style = MaterialTheme.typography.bodySmall.copy(color = Color.LightGray)
-        )
-      }
-      HorizontalDivider(color = Color.DarkGray)
-    }
-  }
-}
 
-@Composable
-fun InfoScreen(tripDistance: String, avgSpeed: String, drivingTime: String) {
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(Color.Black)
-      .padding(32.dp),
-    verticalArrangement = Arrangement.Center,
-    horizontalAlignment = Alignment.CenterHorizontally
-  ) {
-    InfoItem(label = "Trip Distance", value = tripDistance)
-    Spacer(modifier = Modifier.height(24.dp))
-    InfoItem(label = "Average Speed", value = avgSpeed)
-    Spacer(modifier = Modifier.height(24.dp))
-    InfoItem(label = "Driving Time", value = drivingTime)
-    Spacer(modifier = Modifier.height(24.dp))
-  }
-}
-
-@Composable
-fun InfoItem(label: String, value: String) {
-  Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelLarge.copy(color = Color.LightGray)
-    )
-    Text(
-      text = value,
-      style = MaterialTheme.typography.headlineSmall.copy(color = Color.White)
-    )
-  }
-}
 
 @Composable
 fun DashboardScreen(

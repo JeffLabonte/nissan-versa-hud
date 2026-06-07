@@ -1,0 +1,37 @@
+package com.jefflabonte.versa_hud
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import java.util.Locale
+
+/**
+ * Displays the summary trip data (Distance, Average Speed, Time) using VersahudUiState.
+ */
+@Composable
+fun InfoScreen(uiState: VersahudUiState) {
+  val tripDistance = String.format(Locale.US, "%.2f km", uiState.tripData.distanceKm)
+  val avgSpeed = "--" // placeholder: compute if available in state
+  val drivingTime = "--"
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(Color.Black)
+      .padding(32.dp),
+    verticalArrangement = Arrangement.Center,
+    horizontalAlignment = Alignment.CenterHorizontally
+  ) {
+    InfoItem(label = "Trip Distance", value = tripDistance)
+    Spacer(modifier = Modifier.height(24.dp))
+    InfoItem(label = "Average Speed", value = avgSpeed)
+    Spacer(modifier = Modifier.height(24.dp))
+    InfoItem(label = "Driving Time", value = drivingTime)
+    Spacer(modifier = Modifier.height(24.dp))
+  }
+}
