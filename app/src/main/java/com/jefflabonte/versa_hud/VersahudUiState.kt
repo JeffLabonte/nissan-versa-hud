@@ -1,7 +1,5 @@
 package com.jefflabonte.versa_hud
 
-import androidx.compose.ui.graphics.Color
-
 /**
  * The single source of truth for the UI state displayed on Dashboard/Summary screens.
  */
@@ -24,11 +22,12 @@ data class VersahudUiState(
  * Tracks metrics for one continuous trip session. Reset upon transition to SUMMARY state.
  */
 data class TripData(
+    val isInitialized: Boolean = false,
     val distanceKm: Double = 0.0,
     val fuelConsumedLiters: Double = 0.0,
     val coolantTempStartC: String? = null,
     val coolantTempCurrent: String? = null,
     val fuelLevelStart: Float? = null,
     val fuelLevelCurrent: Float? = null,
-    val lastKnownTimestamp: Long = System.currentTimeMillis()
+    val lastKnownTimestamp: Long? = null
 )

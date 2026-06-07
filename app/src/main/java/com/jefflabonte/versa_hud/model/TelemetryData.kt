@@ -12,6 +12,7 @@ data class TelemetryReading(
     val rpm: Int? = null,
     val fuelLevel: Float? = null, // 0.0 to 1.0 range assumed
     val fuelRateLph: Double? = null,
+    val coolantTemperature: Int? = null,
     val roundTripLatencyMs: Long? = null // NEW: Crucial for Phase 1 requirement
 )
 
