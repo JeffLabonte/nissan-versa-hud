@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import com.jefflabonte.versa_hud.InfoFormatter
 
 /**
  * Displays the summary trip data (Distance, Average Speed, Time) using VersahudUiState.
@@ -16,8 +17,8 @@ import java.util.Locale
 @Composable
 fun InfoScreen(uiState: VersahudUiState) {
   val tripDistance = String.format(Locale.US, "%.2f km", uiState.tripData.distanceKm)
-  val avgSpeed = "--" // placeholder: compute if available in state
-  val drivingTime = "--"
+  val avgSpeed = InfoFormatter.formatAvgSpeed(uiState)
+  val drivingTime = InfoFormatter.formatDrivingTime(uiState)
 
   Column(
     modifier = Modifier
@@ -28,10 +29,16 @@ fun InfoScreen(uiState: VersahudUiState) {
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
     InfoItem(label = "Trip Distance", value = tripDistance)
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(16.dp))
     InfoItem(label = "Average Speed", value = avgSpeed)
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(16.dp))
     InfoItem(label = "Driving Time", value = drivingTime)
     Spacer(modifier = Modifier.height(24.dp))
+    // Additional vehicle info
+    InfoItem(label = "Fuel Level", value = uiState.fuelRate)
+    Spacer(modifier = Modifier.height(16.dp))
+    InfoItem(label = "Coolant Temp", value = uiState.coolantTemp)
+    Spacer(modifier = Modifier.height(16.dp))
+    InfoItem(label = "ATZ Status", value = uiState.atzInfo)
   }
 }
