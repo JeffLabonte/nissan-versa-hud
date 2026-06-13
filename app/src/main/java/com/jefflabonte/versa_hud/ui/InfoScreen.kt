@@ -35,9 +35,21 @@ fun InfoScreen(uiState: VersahudUiState) {
     InfoItem(label = "Driving Time", value = drivingTime)
     Spacer(modifier = Modifier.height(24.dp))
     // Additional vehicle info
-    InfoItem(label = "Fuel Level", value = uiState.fuelRate)
+    InfoItem(label = "Fuel Level", value = uiState.fuelRate ?: "--")
     Spacer(modifier = Modifier.height(16.dp))
     InfoItem(label = "Coolant Temp", value = uiState.coolantTemp)
+    Spacer(modifier = Modifier.height(16.dp))
+    // Connected Device and Accumulated Distance
+    InfoItem(label = "Connected Device", value = uiState.connectedDeviceName ?: "--")
+    Spacer(modifier = Modifier.height(8.dp))
+    InfoItem(label = "Accumulated Distance", value = String.format(Locale.US, "%.2f km", uiState.accumulatedDistanceKm))
+    Spacer(modifier = Modifier.height(8.dp))
+    // Fuel Consumed and Coolant Temps
+    InfoItem(label = "Fuel Consumed", value = if (uiState.tripData.fuelConsumedLiters > 0) String.format(Locale.US, "%.2f L", uiState.tripData.fuelConsumedLiters) else "--")
+    Spacer(modifier = Modifier.height(8.dp))
+    InfoItem(label = "Coolant Temp Start", value = uiState.tripData.coolantTempStartC ?: "--")
+    Spacer(modifier = Modifier.height(8.dp))
+    InfoItem(label = "Coolant Temp Current", value = uiState.tripData.coolantTempCurrent ?: "--")
     Spacer(modifier = Modifier.height(16.dp))
     InfoItem(label = "ATZ Status", value = uiState.atzInfo)
   }
