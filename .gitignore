@@ -6,3 +6,5 @@ build/
 */build/
 .idea/caches/
 .kotlin/
+.gradle/
+.idea/
