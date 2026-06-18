@@ -26,14 +26,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +40,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,17 +89,31 @@ fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewM
   val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
   val bluetoothAdapter = bluetoothManager.adapter
 
+  var permissionsGranted by remember {
+    mutableStateOf(
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+      } else {
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+      }
+    )
+  }
+
   val permissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions()
-  ) { _ -> }
+  ) { result ->
+    permissionsGranted = result.values.all { it }
+  }
 
   LaunchedEffect(Unit) {
-    val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-    } else {
-      arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    if (!permissionsGranted) {
+      val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+      } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+      }
+      permissionLauncher.launch(permissions)
     }
-    permissionLauncher.launch(permissions)
   }
 
   // Auto-hide navigation after 3 seconds on the Dashboard
@@ -144,12 +156,33 @@ fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewM
         onToggleNav = { viewModel.toggleNav() }
       )
       AppDestinations.CONNECT -> {
-        @SuppressLint("MissingPermission")
-        val pairedDevices = bluetoothAdapter?.bondedDevices?.toList() ?: emptyList()
-        BluetoothScreen(
-          pairedDevices = pairedDevices,
-          onDeviceSelected = { viewModel.connectToDevice(it) }
-        )
+        if (permissionsGranted) {
+          @SuppressLint("MissingPermission")
+          val pairedDevices = bluetoothAdapter?.bondedDevices?.toList() ?: emptyList()
+          BluetoothScreen(
+            pairedDevices = pairedDevices,
+            onDeviceSelected = { viewModel.connectToDevice(it) }
+          )
+        } else {
+          Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Text("Bluetooth permissions required", color = Color.White)
+              Spacer(Modifier.height(8.dp))
+              Text(
+                "Tap to Grant",
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable {
+                  val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+                  } else {
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                  }
+                  permissionLauncher.launch(permissions)
+                }
+              )
+            }
+          }
+        }
       }
       AppDestinations.SUMMARY -> InfoScreen(uiState = uiState)
     }
