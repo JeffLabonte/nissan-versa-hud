@@ -5,7 +5,7 @@ data class TripSummaryData(
     val avgSpeed: Float,
     val totalDistanceKm: Double = 0.0,
     val fuelConsumedLiters: Double = 0.0,
-    val avgCoolantTempCelsius: Float? = null,
-    val minCoolantTempCelsius: Float? = null,
-    val maxCoolantTempCelsius: Float? = null
+    val avgCoolantTempCelsius: Float,
+    val minCoolantTempCelsius: Float,
+    val maxCoolantTempCelsius: Float
 )

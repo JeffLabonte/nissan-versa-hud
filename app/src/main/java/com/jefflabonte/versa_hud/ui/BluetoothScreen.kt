@@ -17,7 +17,11 @@ import androidx.compose.ui.unit.dp
  * Displays the list of paired Bluetooth devices for OBD-II selection.
  */
 @Composable
-fun BluetoothScreen(pairedDevices: List<BluetoothDevice>, onDeviceSelected: (BluetoothDevice) -> Unit) {
+fun BluetoothScreen(
+    pairedDevices: List<BluetoothDevice>,
+    onDeviceSelected: (BluetoothDevice) -> Unit,
+    onCancel: () -> Unit
+) {
   LazyColumn(
     modifier = Modifier
       .fillMaxSize()
@@ -25,12 +29,21 @@ fun BluetoothScreen(pairedDevices: List<BluetoothDevice>, onDeviceSelected: (Blu
       .padding(16.dp)
   ) {
     item {
-      @SuppressLint("MissingPermission")
-      Text(
-        text = "Select OBD-II Device",
-        style = MaterialTheme.typography.headlineMedium.copy(color = Color.White),
-        modifier = Modifier.padding(bottom = 16.dp)
-      )
+        @SuppressLint("MissingPermission")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Select OBD-II Device",
+                style = MaterialTheme.typography.headlineMedium.copy(color = Color.White)
+            )
+            Button(onClick = { onCancel() }) {
+                Text("Cancel")
+            }
+        }
     }
     items(pairedDevices) { device ->
       @SuppressLint("MissingPermission")

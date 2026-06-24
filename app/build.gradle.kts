@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.preference.ktx)
+    implementation(libs.javax.inject)
 
     // Room Database
     implementation(libs.androidx.room.runtime)

@@ -19,6 +19,16 @@ data class VersahudUiState(
 )
 
 /**
+ * Encapsulates all data required specifically for the Dashboard screen.
+ */
+data class DashboardContext(
+    val speed: Int?,
+    val lastUpdateMillis: Long,
+    val isConnected: Boolean,
+    val connectedDeviceName: String?
+)
+
+/**
  * Tracks metrics for one continuous trip session. Reset upon transition to SUMMARY state.
  */
 data class TripData(

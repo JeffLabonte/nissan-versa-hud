@@ -1,7 +1,7 @@
 package com.jefflabonte.versa_hud.domain.model
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import org.junit.Assert.*
+import org.junit.Test
 
 class TripSummaryDataTest {
     @Test
@@ -17,10 +17,10 @@ class TripSummaryDataTest {
         )
         assertEquals(60000L, summary.durationMs)
         assertEquals(80f, summary.avgSpeed)
-        assertEquals(12.5, summary.totalDistanceKm)
-        assertEquals(2.3, summary.fuelConsumedLiters)
-        assertEquals(95f, summary.avgCoolantTempCelsius)
-        assertEquals(90f, summary.minCoolantTempCelsius)
-        assertEquals(100f, summary.maxCoolantTempCelsius)
+        assertEquals(12.5, summary.totalDistanceKm, 0.0001)
+        assertEquals(2.3, summary.fuelConsumedLiters, 0.0001)
+        assertEquals(95f, summary.avgCoolantTempCelsius, 0.01f)
+        assertEquals(90f, summary.minCoolantTempCelsius, 0.01f)
+        assertEquals(100f, summary.maxCoolantTempCelsius, 0.01f)
     }
 }

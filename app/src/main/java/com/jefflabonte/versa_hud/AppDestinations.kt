@@ -6,5 +6,6 @@ package com.jefflabonte.versa_hud
 enum class AppDestinations {
     DASHBOARD,
     CONNECT,
+    SETTINGS,
     SUMMARY;
 }

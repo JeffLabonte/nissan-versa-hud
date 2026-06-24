@@ -1,6 +1,5 @@
 package com.jefflabonte.versa_hud
 
-import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -16,9 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-
-
-// --- View Model Class ---
 
 class VersahudViewModel(
     private val obdManager: ObdManager,
@@ -67,12 +63,16 @@ class VersahudViewModel(
         _uiState.update { it.copy(currentDestination = destination, showNav = true) }
     }
 
+    fun hideNav() {
+        _uiState.update { it.copy(showNav = false) }
+    }
+
     fun toggleNav() {
         _uiState.update { it.copy(showNav = !it.showNav) }
     }
 
-    fun hideNav() {
-        _uiState.update { it.copy(showNav = false) }
+    fun cancelReconnect() {
+        setDestination(AppDestinations.CONNECT)
     }
 
     fun resetTripMetrics() {
@@ -94,14 +94,13 @@ class VersahudViewModel(
 
                 _uiState.update { currentState ->
                     if (!connected) {
-                        return@update currentState.copy(isConnected = false, isCarOn = false, coolantTemp = "--")
+                        return@update currentState.copy(isConnected = false, isCarOn = false, coolantTemp = "--", currentDestination = AppDestinations.OFFLINE)
                     }
 
                     var nextDestination = currentState.currentDestination
                     var nextTripData = currentState.tripData
                     var newAccumulatedDistance = currentState.accumulatedDistanceKm
                     val nextIsCarOn = carNowOn
-
                     val wasRunning = currentState.isCarOn
 
                     when {
@@ -142,7 +141,18 @@ class VersahudViewModel(
         }
     }
 
-    // Factory for ViewModel
+    private fun startTrip(fuelLevel: Float?) = TripData(isInitialized = true, fuelLevelStart = fuelLevel)
+    private fun endTrip(data: TripData, fuelLevel: Float?) = data.copy(fuelLevelCurrent = fuelLevel)
+    private fun parseFuelRateToLph(rate: String) = rate.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+    private fun calculateNextTripData(data: TripData, speed: Int?, fuelRate: Double, dtHours: Double): TripData {
+        val distance = (speed ?: 0) * dtHours
+        val fuel = fuelRate * dtHours
+        return data.copy(
+            distanceKm = data.distanceKm + distance,
+            fuelConsumedLiters = data.fuelConsumedLiters + fuel
+        )
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
