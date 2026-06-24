@@ -100,6 +100,7 @@ class VersahudViewModel(
                     var nextDestination = currentState.currentDestination
                     var nextTripData = currentState.tripData
                     var newAccumulatedDistance = currentState.accumulatedDistanceKm
+                    var nextShowNav = currentState.showNav
                     val nextIsCarOn = carNowOn
                     val wasRunning = currentState.isCarOn
 
@@ -112,6 +113,7 @@ class VersahudViewModel(
                         }
                         !carNowOn && wasRunning -> {
                             nextDestination = AppDestinations.SUMMARY
+                            nextShowNav = true // Always show nav when trip ends
                             newAccumulatedDistance += currentState.tripData.distanceKm
                             nextTripData = endTrip(currentState.tripData, if (connected) obdManager.getFuelLevel() else null)
                         }
@@ -133,6 +135,7 @@ class VersahudViewModel(
                         coolantTemp = currentCoolantTemp ?: "--",
                         tripData = nextTripData,
                         currentDestination = nextDestination,
+                        showNav = nextShowNav,
                         lastUpdateMillis = now,
                         accumulatedDistanceKm = newAccumulatedDistance
                     )
