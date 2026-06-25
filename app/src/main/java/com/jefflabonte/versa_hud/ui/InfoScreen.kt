@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.jefflabonte.versa_hud.ui.InfoItem
 import java.util.Locale
 
 /**
@@ -36,7 +37,7 @@ fun InfoScreen(uiState: VersahudUiState) {
     InfoItem(label = "Driving Time", value = drivingTime)
     Spacer(modifier = Modifier.height(24.dp))
     // Additional vehicle info
-    InfoItem(label = "Fuel Level", value = uiState.fuelRate ?: "--")
+    InfoItem(label = "Fuel Level", value = uiState.tripData.fuelLevelCurrent?.toString() ?: "--")
     Spacer(modifier = Modifier.height(16.dp))
     InfoItem(label = "Coolant Temp", value = uiState.coolantTemp)
     Spacer(modifier = Modifier.height(16.dp))

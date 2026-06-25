@@ -4,17 +4,27 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.util.Log
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.UUID
 
 /**
+ * Data structure holding all periodically polled OBD-II metrics.
+ */
+data class ObdMetrics(
+    val speed: Int? = null,
+    val rpm: Int? = null,
+    val fuelLevel: Float? = null, // Current instantaneous fuel level (%)
+    val coolantTemperature: String? = null,
+    val fuelRate: String? = "..." // Real-time L/h rate reading
+)
+
+/**
  * Manages the Bluetooth connection and communication with an OBD-II ELM327 adapter.
+ * Also handles periodic data polling once connected via a dedicated Flow.
  */
 open class ObdManager {
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
@@ -23,6 +33,13 @@ open class ObdManager {
 
     // Mutex to ensure only one command is sent at a time over the Bluetooth socket
     private val socketMutex = Mutex()
+
+    // Internal flow to expose real-time data from the OBD adapter
+    private val _metricsFlow = MutableStateFlow<ObdMetrics?>(null)
+    val metricsFlow: StateFlow<ObdMetrics?> = _metricsFlow
+
+    @Volatile private var pollingJob: Job? = null
+
 
     open fun getAtzInfo(): String = atzInfo
 
@@ -33,7 +50,7 @@ open class ObdManager {
     @SuppressLint("MissingPermission")
     open suspend fun connect(device: BluetoothDevice): Result<String> = withContext(Dispatchers.IO) {
         try {
-            // Close existing socket if any
+            // Close existing socket if any - ensures clean state before connection attempt
             close()
 
             socket = device.createRfcommSocketToServiceRecord(sppUuid)
@@ -41,7 +58,6 @@ open class ObdManager {
 
             // Initialize the ELM327 adapter with a sequence of commands
             socketMutex.withLock {
-                // Give the adapter a moment to stabilize
                 delay(200)
                 atzInfo = sendCommandLocked("ATZ")   // Reset
                 sendCommandLocked("ATE0")           // Echo off
@@ -60,6 +76,52 @@ open class ObdManager {
         }
     }
 
+    /**
+     * Starts a background job to periodically poll and update the internal ObdMetrics flow.
+     */
+    open fun startDataMonitoring(scope: CoroutineScope, intervalMs: Long = 2000) {
+        if (pollingJob?.isActive == true) return
+
+        // Cancel previous job if running before starting a new one
+        pollingJob?.cancel()
+
+        pollingJob = scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                val metrics = pollAllMetrics() ?: run {
+                    Log.w("ObdManager", "Failed to retrieve all OBD metrics due to disconnection or error.")
+                    // Emit a placeholder state if the polling fails but the job is still active
+                    _metricsFlow.value = ObdMetrics(fuelRate = "---")
+                    delay(5000) // Wait longer before retrying on persistent failure
+                    continue
+                }
+                _metricsFlow.value = metrics
+
+                delay(intervalMs)
+            }
+        }.also { job ->
+            Log.d("ObdManager", "Data monitoring started with interval $intervalMs ms.")
+        }
+    }
+
+    /**
+     * Polls all required OBD-II parameters in one go.
+     */
+    private suspend fun pollAllMetrics(): ObdMetrics? = runCommandWithPoll {
+        val speed = getSpeed()
+        val rpm = getRPM()
+        val fuelLevel = getFuelLevel()
+        val coolantTemp = getCoolantTemperature()
+        val fuelRate = getFuelRate()
+
+        ObdMetrics(
+            speed = speed,
+            rpm = rpm,
+            fuelLevel = fuelLevel,
+            coolantTemperature = coolantTemp,
+            fuelRate = fuelRate
+        )
+    }
+
     open suspend fun getSpeed(): Int? = runCommand {
         ObdParser.parseSpeedFromResponse(sendCommandLocked("010D"))
     }
@@ -68,6 +130,9 @@ open class ObdManager {
         ObdParser.parseRpmFromResponse(sendCommandLocked("010C"))
     }
 
+    /**
+     * Retrieves the current fuel level reading (used for both real-time and final snapshot).
+     */
     open suspend fun getFuelLevel(): Float? = runCommand {
         ObdParser.parseFuelLevelFromResponse(sendCommandLocked("012F"))
     }
@@ -93,6 +158,13 @@ open class ObdManager {
                 null
             }
         }
+    }
+
+    /**
+     * Helper to run a command and then process the result for metrics polling.
+     */
+    private suspend fun <T> runCommandWithPoll(block: suspend () -> T?): T? = withContext(Dispatchers.IO) {
+        runCommand { block() }
     }
 
     /**
@@ -149,6 +221,9 @@ open class ObdManager {
     }
 
     open fun close() {
+        // CRITICAL FIX: Cancel the job *before* closing the socket to avoid race conditions/locks.
+        pollingJob?.cancel()
+
         try {
             socket?.close()
         } catch (e: IOException) {

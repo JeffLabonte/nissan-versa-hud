@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,12 +72,26 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewModel.Factory)) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val adaptiveInfo = currentWindowAdaptiveInfo()
+fun VersahudApp() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     val bluetoothAdapter = bluetoothManager.adapter
+
+    val obdManager = remember { ObdManager() }
+    val settingsRepository = remember { DataStoreSettingsRepository(context) }
+
+    val viewModel: VersahudViewModel = viewModel(
+        factory = VersahudViewModel.Factory(
+            obdManager = obdManager,
+            settingsRepository = settingsRepository,
+            bluetoothAdapter = bluetoothAdapter,
+            startLoopScope = scope
+        )
+    )
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val adaptiveInfo = currentWindowAdaptiveInfo()
 
     var permissionsGranted by remember {
         mutableStateOf(
@@ -118,6 +134,7 @@ fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewM
             item(selected = uiState.currentDestination == AppDestinations.CONNECT, onClick = { viewModel.setDestination(AppDestinations.CONNECT) }, icon = { Icon(Icons.Default.Bluetooth, "Bluetooth") }, label = { Text("Bluetooth") })
             item(selected = uiState.currentDestination == AppDestinations.SUMMARY, onClick = { viewModel.setDestination(AppDestinations.SUMMARY) }, icon = { Icon(Icons.Default.Info, "Info") }, label = { Text("Info") })
             item(selected = uiState.currentDestination == AppDestinations.SETTINGS, onClick = { viewModel.setDestination(AppDestinations.SETTINGS) }, icon = { Icon(Icons.Default.Info, "Settings") }, label = { Text("Settings") })
+            item(selected = uiState.currentDestination == AppDestinations.OFFLINE, onClick = { viewModel.setDestination(AppDestinations.OFFLINE) }, icon = { Icon(Icons.Default.WifiOff, "Offline") }, label = { Text("Offline") })
         }
     ) {
         when (uiState.currentDestination) {
@@ -143,6 +160,7 @@ fun VersahudApp(viewModel: VersahudViewModel = viewModel(factory = VersahudViewM
             }
             AppDestinations.SUMMARY -> InfoScreen(uiState = uiState)
             AppDestinations.SETTINGS -> SettingsScreen()
+            AppDestinations.OFFLINE -> OfflineScreen(uiState = uiState, onCancel = { viewModel.cancelReconnect() })
         }
     }
 }

@@ -2,34 +2,48 @@ package com.jefflabonte.versa_hud
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 
 class VersahudViewModel(
     private val obdManager: ObdManager,
     private val settingsRepository: SettingsRepository,
     private val bluetoothAdapter: BluetoothAdapter?,
-    private val startLoop: Boolean = true
+    startLoopScope: CoroutineScope // Accepts an external scope to start monitoring
 ) : ViewModel() {
+
+    // Constants for safety checks
+    companion object {
+        const val STALE_TIMEOUT_MS = 5000L // Data older than 5 seconds is stale.
+        const val MAX_ACCUMULATION_GAP_MS = 15000L // Ignore accumulation if gap > 15s.
+    }
 
     private val _uiState = MutableStateFlow(VersahudUiState())
     val uiState: StateFlow<VersahudUiState> = _uiState
 
     init {
-        viewModelScope.launch {
-            if (startLoop) startCoreLogicLoop()
-        }
+        // Start monitoring OBD data immediately using the passed scope
+        obdManager.startDataMonitoring(startLoopScope)
+
+        // Collect and process the flow of metrics to update state machine
+        startCoreLogicFlow()
+    }
+
+    /**
+     * Observes ObdManager's flow, applies business logic (state machine), and updates UIState.
+     */
+    private fun startCoreLogicFlow() {
+        obdManager.metricsFlow.onEach { metrics ->
+            if (metrics != null) {
+                viewModelScope.launch {
+                    calculateState(metrics, System.currentTimeMillis())
+                }
+            }
+        }.launchIn(viewModelScope)
     }
 
     fun connectToDevice(device: BluetoothDevice) {
@@ -43,7 +57,8 @@ class VersahudViewModel(
                         currentDestination = AppDestinations.DASHBOARD,
                         atzInfo = obdManager.getAtzInfo(),
                         connectedDeviceName = try { device.name } catch (e: SecurityException) { null } ?: device.address,
-                        coolantTemp = obdManager.getCoolantTemperature() ?: "--"
+                        coolantTemp = obdManager.getCoolantTemperature() ?: "--",
+                        tripData = TripData(isInitialized = true, fuelLevelStart = obdManager.getFuelLevel())
                     )
                 }
             } else {
@@ -52,14 +67,10 @@ class VersahudViewModel(
         }
     }
 
-    fun disconnect() {
-        viewModelScope.launch {
-            obdManager.close()
-            _uiState.update { it.copy(isConnected = false, currentDestination = AppDestinations.CONNECT, connectedDeviceName = null) }
-        }
-    }
-
     fun setDestination(destination: AppDestinations) {
+        if (this@VersahudViewModel.uiState.value.currentDestination != destination && destination != AppDestinations.DASHBOARD) {
+             _uiState.update { it.copy(tripData = TripData(), accumulatedDistanceKm = 0.0, lastUpdateMillis = System.currentTimeMillis()) }
+        }
         _uiState.update { it.copy(currentDestination = destination, showNav = true) }
     }
 
@@ -72,79 +83,80 @@ class VersahudViewModel(
     }
 
     fun cancelReconnect() {
-        setDestination(AppDestinations.CONNECT)
+        _uiState.update { it.copy(currentDestination = AppDestinations.CONNECT) }
     }
 
     fun resetTripMetrics() {
         _uiState.update { it.copy(tripData = TripData(), accumulatedDistanceKm = 0.0) }
     }
 
-    private fun startCoreLogicLoop() {
-        viewModelScope.launch {
-            while (true) {
-                delay(2000)
+    /**
+     * Primary State Machine Logic: Processes incoming real-time metrics against stored state.
+     */
+    private suspend fun calculateState(metrics: ObdMetrics, now: Long) {
+        val currentState = _uiState.value
+        var nextDestination = currentState.currentDestination
+        var nextTripData = currentState.tripData
+        var newAccumulatedDistance = currentState.accumulatedDistanceKm
+        var nextShowNav = currentState.showNav
 
-                val connected = obdManager.isConnected()
-                val currentCoolantTemp: String? = if (connected) obdManager.getCoolantTemperature() else null
-                val rpm = if (connected) obdManager.getRPM() else null
-                val speed = if (connected) obdManager.getSpeed() else null
-                val fuelRateStr = if (connected) obdManager.getFuelRate() else "..."
-                val carNowOn = (rpm ?: 0) > 400
-                val now = System.currentTimeMillis()
+        // --- 1. STALENESS CHECK (INTEGRITY CHECK 1) ---
+        val timeSinceLastUpdate = now - currentState.lastUpdateMillis
+        if (timeSinceLastUpdate > STALE_TIMEOUT_MS) {
+            _uiState.update { it.copy(lastUpdateMillis = now) }
+            return
+        }
 
-                _uiState.update { currentState ->
-                    if (!connected) {
-                        return@update currentState.copy(isConnected = false, isCarOn = false, coolantTemp = "--", currentDestination = AppDestinations.OFFLINE)
-                    }
+        val connected = obdManager.isConnected() && metrics.speed != null
+        val carNowOn = (metrics.rpm ?: 0) > 400
+        val wasRunning = currentState.isCarOn
 
-                    var nextDestination = currentState.currentDestination
-                    var nextTripData = currentState.tripData
-                    var newAccumulatedDistance = currentState.accumulatedDistanceKm
-                    var nextShowNav = currentState.showNav
-                    val nextIsCarOn = carNowOn
-                    val wasRunning = currentState.isCarOn
-
-                    when {
-                        carNowOn && !wasRunning -> {
-                            nextDestination = AppDestinations.DASHBOARD
-                            nextTripData = startTrip(if (connected) obdManager.getFuelLevel() else null).copy(
-                                coolantTempStartC = currentCoolantTemp ?: "--"
-                            )
-                        }
-                        !carNowOn && wasRunning -> {
-                            nextDestination = AppDestinations.SUMMARY
-                            nextShowNav = true // Always show nav when trip ends
-                            newAccumulatedDistance += currentState.tripData.distanceKm
-                            nextTripData = endTrip(currentState.tripData, if (connected) obdManager.getFuelLevel() else null)
-                        }
-                        carNowOn && wasRunning -> {
-                            val dtHours = (now - currentState.lastUpdateMillis) / 3600000.0
-                            val fuelRateLph = parseFuelRateToLph(fuelRateStr)
-                            nextTripData = calculateNextTripData(currentState.tripData, speed, fuelRateLph, dtHours).copy(
-                                lastKnownTimestamp = now,
-                                coolantTempCurrent = currentCoolantTemp
-                            )
-                        }
-                    }
-
-                    currentState.copy(
-                        isConnected = connected,
-                        isCarOn = nextIsCarOn,
-                        currentSpeed = speed,
-                        fuelRate = fuelRateStr,
-                        coolantTemp = currentCoolantTemp ?: "--",
-                        tripData = nextTripData,
-                        currentDestination = nextDestination,
-                        showNav = nextShowNav,
-                        lastUpdateMillis = now,
-                        accumulatedDistanceKm = newAccumulatedDistance
+        // --- 2. STATE TRANSITIONS ---
+        when {
+            carNowOn && !wasRunning -> {
+                nextDestination = AppDestinations.DASHBOARD
+                nextTripData = startTrip(metrics.fuelLevel).copy(
+                    coolantTempStartC = metrics.coolantTemperature ?: "--"
+                )
+            }
+            !carNowOn && wasRunning -> {
+                nextDestination = AppDestinations.SUMMARY
+                nextShowNav = true
+                newAccumulatedDistance += currentState.tripData.distanceKm
+                nextTripData = endTrip(currentState.tripData, metrics.fuelLevel)
+            }
+            carNowOn && wasRunning -> {
+                val dtHours = (now - currentState.lastUpdateMillis) / 3600000.0
+                if ((System.currentTimeMillis() - currentState.lastUpdateMillis) > MAX_ACCUMULATION_GAP_MS && dtHours == 0.0) {
+                    // Skip accumulation
+                } else if (dtHours > 0.0) {
+                    val fuelRateLph = parseFuelRateToLph(metrics.fuelRate ?: "...")
+                    nextTripData = calculateNextTripData(currentState.tripData, metrics.speed, fuelRateLph, dtHours).copy(
+                        lastKnownTimestamp = now,
+                        coolantTempCurrent = metrics.coolantTemperature ?: "--"
                     )
                 }
             }
         }
+
+        // --- 3. UI STATE UPDATE ---
+        _uiState.update {
+            it.copy(
+                isConnected = connected,
+                isCarOn = carNowOn,
+                currentSpeed = metrics.speed,
+                fuelRate = metrics.fuelRate ?: "...",
+                coolantTemp = metrics.coolantTemperature ?: "--",
+                tripData = nextTripData,
+                currentDestination = nextDestination,
+                showNav = nextShowNav,
+                lastUpdateMillis = now,
+                accumulatedDistanceKm = newAccumulatedDistance,
+            )
+        }
     }
 
-    private fun startTrip(fuelLevel: Float?) = TripData(isInitialized = true, fuelLevelStart = fuelLevel)
+    private fun startTrip(fuelLevel: Float?) = TripData(isInitialized = true, fuelLevelStart = fuelLevel, lastKnownTimestamp = System.currentTimeMillis())
     private fun endTrip(data: TripData, fuelLevel: Float?) = data.copy(fuelLevelCurrent = fuelLevel)
     private fun parseFuelRateToLph(rate: String) = rate.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
     private fun calculateNextTripData(data: TripData, speed: Int?, fuelRate: Double, dtHours: Double): TripData {
@@ -156,17 +168,18 @@ class VersahudViewModel(
         )
     }
 
-    companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer {
-                val application = checkNotNull(this[APPLICATION_KEY])
-                val bluetoothManager = application.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-                VersahudViewModel(
-                    obdManager = ObdManager(),
-                    settingsRepository = DataStoreSettingsRepository(application),
-                    bluetoothAdapter = bluetoothManager.adapter
-                )
+    class Factory(
+        private val obdManager: ObdManager,
+        private val settingsRepository: SettingsRepository,
+        private val bluetoothAdapter: BluetoothAdapter?,
+        private val startLoopScope: CoroutineScope
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(VersahudViewModel::class.java)) {
+                @Suppress("UNCHECKED_CAST")
+                return VersahudViewModel(obdManager, settingsRepository, bluetoothAdapter, startLoopScope) as T
             }
+            throw IllegalArgumentException("Unknown ViewModel class")
         }
     }
 }

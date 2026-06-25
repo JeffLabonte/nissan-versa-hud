@@ -7,5 +7,6 @@ enum class AppDestinations {
     DASHBOARD,
     CONNECT,
     SETTINGS,
-    SUMMARY;
+    SUMMARY,
+    OFFLINE;
 }
