@@ -6,6 +6,7 @@ package com.jefflabonte.versa_hud
 data class VersahudUiState(
     val currentDestination: AppDestinations = AppDestinations.CONNECT,
     val isConnected: Boolean = false,
+    val isConnecting: Boolean = false,
     val isCarOn: Boolean = false,
     val tripData: TripData = TripData(),
     val showNav: Boolean = true,

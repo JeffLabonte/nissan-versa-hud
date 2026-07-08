@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -133,7 +132,6 @@ fun VersahudApp() {
             item(selected = uiState.currentDestination == AppDestinations.CONNECT, onClick = { viewModel.setDestination(AppDestinations.CONNECT) }, icon = { Icon(Icons.Default.Bluetooth, "Bluetooth") }, label = { Text("Bluetooth") })
             item(selected = uiState.currentDestination == AppDestinations.SUMMARY, onClick = { viewModel.setDestination(AppDestinations.SUMMARY) }, icon = { Icon(Icons.Default.Info, "Info") }, label = { Text("Info") })
             item(selected = uiState.currentDestination == AppDestinations.SETTINGS, onClick = { viewModel.setDestination(AppDestinations.SETTINGS) }, icon = { Icon(Icons.Default.Info, "Settings") }, label = { Text("Settings") })
-            item(selected = uiState.currentDestination == AppDestinations.OFFLINE, onClick = { viewModel.setDestination(AppDestinations.OFFLINE) }, icon = { Icon(Icons.Default.WifiOff, "Offline") }, label = { Text("Offline") })
         }
     ) {
         when (uiState.currentDestination) {
@@ -150,7 +148,12 @@ fun VersahudApp() {
                 if (permissionsGranted) {
                     @SuppressLint("MissingPermission")
                     val devices = bluetoothAdapter?.bondedDevices?.toList() ?: emptyList()
-                    BluetoothScreen(devices, { viewModel.connectToDevice(it) }, { viewModel.cancelReconnect() })
+                    BluetoothScreen(
+                        pairedDevices = devices,
+                        onDeviceSelected = { viewModel.connectToDevice(it) },
+                        onCancel = { viewModel.cancelReconnect() },
+                        status = uiState.atzInfo
+                    )
                 } else {
                     Text("Bluetooth permissions required", color = Color.White)
                     Spacer(Modifier.height(8.dp))
@@ -159,7 +162,6 @@ fun VersahudApp() {
             }
             AppDestinations.SUMMARY -> InfoScreen(uiState = uiState)
             AppDestinations.SETTINGS -> SettingsScreen()
-            AppDestinations.OFFLINE -> OfflineScreen(uiState = uiState, onCancel = { viewModel.cancelReconnect() })
         }
     }
 }

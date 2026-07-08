@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -22,6 +23,8 @@ class VersahudViewModel(
 
     private val _uiState = MutableStateFlow(VersahudUiState())
     val uiState: StateFlow<VersahudUiState> = _uiState
+
+    private var connectionJob: Job? = null
 
     init {
         // Start monitoring OBD data immediately using the passed scope
@@ -45,13 +48,21 @@ class VersahudViewModel(
     }
 
     fun connectToDevice(device: BluetoothDevice) {
-        viewModelScope.launch {
+        connectionJob?.cancel()
+        connectionJob = viewModelScope.launch {
+            // Update status to show initialization has started
+            _uiState.update { it.copy(
+                isConnecting = true,
+                atzInfo = "Connecting to ${try { device.name } catch (_: SecurityException) { null } ?: device.address}..."
+            ) }
+
             val result = obdManager.connect(device)
             if (result.isSuccess) {
                 settingsRepository.saveLastDeviceAddress(device.address)
                 _uiState.update {
                     it.copy(
                         isConnected = true,
+                        isConnecting = false,
                         currentDestination = AppDestinations.DASHBOARD,
                         atzInfo = obdManager.getAtzInfo(),
                         connectedDeviceName = try { device.name } catch (_: SecurityException) { null } ?: device.address,
@@ -60,7 +71,7 @@ class VersahudViewModel(
                     )
                 }
             } else {
-                _uiState.update { it.copy(isConnected = false, atzInfo = "Connection Failed", connectedDeviceName = null) }
+                _uiState.update { it.copy(isConnected = false, isConnecting = false, atzInfo = "Connection Failed", connectedDeviceName = null) }
             }
         }
     }
@@ -81,7 +92,9 @@ class VersahudViewModel(
     }
 
     fun cancelReconnect() {
-        _uiState.update { it.copy(currentDestination = AppDestinations.CONNECT) }
+        connectionJob?.cancel()
+        obdManager.close()
+        _uiState.update { it.copy(isConnecting = false, atzInfo = "Not Connected") }
     }
 
     /**
@@ -138,7 +151,7 @@ class VersahudViewModel(
         _uiState.update {
             it.copy(
                 isConnected = connected,
-                isCarOn = carNowOn,
+                isCarOn = (metrics.rpm ?: 0) > 400, // Syncing with local logic
                 currentSpeed = metrics.speed,
                 fuelRate = metrics.fuelRate ?: "...",
                 coolantTemp = metrics.coolantTemperature ?: "--",

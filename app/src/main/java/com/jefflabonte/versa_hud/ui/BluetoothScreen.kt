@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -20,50 +21,80 @@ import androidx.compose.ui.unit.dp
 fun BluetoothScreen(
     pairedDevices: List<BluetoothDevice>,
     onDeviceSelected: (BluetoothDevice) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    status: String = "",
+    isConnecting: Boolean = false
 ) {
-  LazyColumn(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(Color.Black)
-      .padding(16.dp)
-  ) {
-    item {
-        @SuppressLint("MissingPermission")
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "Select OBD-II Device",
+            style = MaterialTheme.typography.headlineMedium.copy(color = Color.White),
+            modifier = Modifier.padding(top = 16.dp, bottom = 16.dp)
+        )
+
+        LazyColumn(
+            modifier = Modifier.weight(1f)
         ) {
-            Text(
-                text = "Select OBD-II Device",
-                style = MaterialTheme.typography.headlineMedium.copy(color = Color.White)
-            )
-            Button(onClick = { onCancel() }) {
-                Text("Cancel")
+            items(pairedDevices) { device ->
+                @SuppressLint("MissingPermission")
+                val deviceName = device.name ?: "Unknown Device"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !isConnecting) { onDeviceSelected(device) }
+                        .padding(vertical = 12.dp)
+                ) {
+                    Text(
+                        text = deviceName,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = if (isConnecting) Color.Gray else Color.White
+                        )
+                    )
+                    Text(
+                        text = device.address,
+                        style = MaterialTheme.typography.bodySmall.copy(color = Color.LightGray)
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = Color.DarkGray)
+            }
+        }
+
+        // Connection status and Stop button area at the bottom
+        // Shown only in the context of an active or recent connection attempt
+        if (isConnecting || (status.isNotEmpty() && status != "Not Connected")) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (status.isNotEmpty() && status != "Not Connected") {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = Color.LightGray),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+
+                if (isConnecting) {
+                    Button(
+                        onClick = { onCancel() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("Stop Connection")
+                    }
+                }
             }
         }
     }
-    items(pairedDevices) { device ->
-      @SuppressLint("MissingPermission")
-      val deviceName = device.name ?: "Unknown Device"
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clickable { onDeviceSelected(device) }
-          .padding(vertical = 12.dp)
-      ) {
-        Text(
-          text = deviceName,
-          style = MaterialTheme.typography.bodyLarge.copy(color = Color.White)
-        )
-        Text(
-          text = device.address,
-          style = MaterialTheme.typography.bodySmall.copy(color = Color.LightGray)
-        )
-      }
-      Divider(modifier = Modifier.fillMaxWidth(), color = Color.DarkGray)
-    }
-  }
 }
