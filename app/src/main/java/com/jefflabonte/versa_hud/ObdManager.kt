@@ -28,18 +28,22 @@ data class ObdMetrics(
  */
 open class ObdManager {
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+
+    // --- Constants for OBD PIDs ---
+    companion object {
+        const val PID_COOLANT_TEMP = "0105" // Coolant Temperature (ºC) in Hex format
+    }
+
     private var socket: BluetoothSocket? = null
     private var atzInfo: String = "Not Connected"
-
-    // Mutex to ensure only one command is sent at a time over the Bluetooth socket
     private val socketMutex = Mutex()
 
     // Internal flow to expose real-time data from the OBD adapter
     private val _metricsFlow = MutableStateFlow<ObdMetrics?>(null)
     val metricsFlow: StateFlow<ObdMetrics?> = _metricsFlow
 
-    @Volatile private var pollingJob: Job? = null
-
+    @Volatile
+    private var pollingJob: Job? = null
 
     open fun getAtzInfo(): String = atzInfo
 
@@ -98,8 +102,6 @@ open class ObdManager {
 
                 delay(intervalMs)
             }
-        }.also { job ->
-            Log.d("ObdManager", "Data monitoring started with interval $intervalMs ms.")
         }
     }
 
@@ -138,7 +140,7 @@ open class ObdManager {
     }
 
     open suspend fun getCoolantTemperature(): String? = runCommand {
-        ObdParser.parseCoolantTemperatureFromResponse(sendCommandLocked("0105"))
+        ObdParser.parseCoolantTemperatureFromResponse(sendCommandLocked(PID_COOLANT_TEMP))
     }
 
     open suspend fun getFuelRate(): String = runCommand {

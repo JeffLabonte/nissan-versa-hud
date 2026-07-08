@@ -85,7 +85,6 @@ fun VersahudApp() {
         factory = VersahudViewModel.Factory(
             obdManager = obdManager,
             settingsRepository = settingsRepository,
-            bluetoothAdapter = bluetoothAdapter,
             startLoopScope = scope
         )
     )

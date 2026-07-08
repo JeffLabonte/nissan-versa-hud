@@ -6,8 +6,8 @@ fun parseFuelRateToLph(fuelRateStr: String): Double {
   return match?.value?.toDoubleOrNull() ?: 0.0
 }
 
-fun calculateNextTripData(prev: TripData, speedKmh: Int?, fuelRateLph: Double, dtHours: Double): TripData {
-  val spd = speedKmh ?: 0
+fun calculateNextTripData(prev: TripData, speedKmh: Double?, fuelRateLph: Double, dtHours: Double): TripData {
+  val spd = speedKmh ?: 0.0
   return prev.copy(
     distanceKm = prev.distanceKm + spd * dtHours,
     fuelConsumedLiters = prev.fuelConsumedLiters + fuelRateLph * dtHours

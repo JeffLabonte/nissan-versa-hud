@@ -1,6 +1,5 @@
 package com.jefflabonte.versa_hud
 
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -12,7 +11,6 @@ import kotlinx.coroutines.launch
 class VersahudViewModel(
     private val obdManager: ObdManager,
     private val settingsRepository: SettingsRepository,
-    private val bluetoothAdapter: BluetoothAdapter?,
     startLoopScope: CoroutineScope // Accepts an external scope to start monitoring
 ) : ViewModel() {
 
@@ -56,9 +54,9 @@ class VersahudViewModel(
                         isConnected = true,
                         currentDestination = AppDestinations.DASHBOARD,
                         atzInfo = obdManager.getAtzInfo(),
-                        connectedDeviceName = try { device.name } catch (e: SecurityException) { null } ?: device.address,
+                        connectedDeviceName = try { device.name } catch (_: SecurityException) { null } ?: device.address,
                         coolantTemp = obdManager.getCoolantTemperature() ?: "--",
-                        tripData = TripData(isInitialized = true, fuelLevelStart = obdManager.getFuelLevel())
+                        tripData = TripData(isInitialized = true, fuelLevelStart = obdManager.getFuelLevel(), lastKnownTimestamp = System.currentTimeMillis())
                     )
                 }
             } else {
@@ -86,14 +84,10 @@ class VersahudViewModel(
         _uiState.update { it.copy(currentDestination = AppDestinations.CONNECT) }
     }
 
-    fun resetTripMetrics() {
-        _uiState.update { it.copy(tripData = TripData(), accumulatedDistanceKm = 0.0) }
-    }
-
     /**
      * Primary State Machine Logic: Processes incoming real-time metrics against stored state.
      */
-    private suspend fun calculateState(metrics: ObdMetrics, now: Long) {
+    private fun calculateState(metrics: ObdMetrics, now: Long) {
         val currentState = _uiState.value
         var nextDestination = currentState.currentDestination
         var nextTripData = currentState.tripData
@@ -131,9 +125,10 @@ class VersahudViewModel(
                     // Skip accumulation
                 } else if (dtHours > 0.0) {
                     val fuelRateLph = parseFuelRateToLph(metrics.fuelRate ?: "...")
+                    val newCoolantTemp = metrics.coolantTemperature ?: "--"
                     nextTripData = calculateNextTripData(currentState.tripData, metrics.speed, fuelRateLph, dtHours).copy(
                         lastKnownTimestamp = now,
-                        coolantTempCurrent = metrics.coolantTemperature ?: "--"
+                        coolantTempCurrent = newCoolantTemp // Update current temp here
                     )
                 }
             }
@@ -147,7 +142,7 @@ class VersahudViewModel(
                 currentSpeed = metrics.speed,
                 fuelRate = metrics.fuelRate ?: "...",
                 coolantTemp = metrics.coolantTemperature ?: "--",
-                tripData = nextTripData,
+                tripData = nextTripData, // Use the updated trip data which now contains current temp
                 currentDestination = nextDestination,
                 showNav = nextShowNav,
                 lastUpdateMillis = now,
@@ -162,6 +157,7 @@ class VersahudViewModel(
     private fun calculateNextTripData(data: TripData, speed: Int?, fuelRate: Double, dtHours: Double): TripData {
         val distance = (speed ?: 0) * dtHours
         val fuel = fuelRate * dtHours
+        // The coolant temperature is handled by the caller's copy() function to ensure it reflects the most current state.
         return data.copy(
             distanceKm = data.distanceKm + distance,
             fuelConsumedLiters = data.fuelConsumedLiters + fuel
@@ -171,13 +167,12 @@ class VersahudViewModel(
     class Factory(
         private val obdManager: ObdManager,
         private val settingsRepository: SettingsRepository,
-        private val bluetoothAdapter: BluetoothAdapter?,
         private val startLoopScope: CoroutineScope
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(VersahudViewModel::class.java)) {
                 @Suppress("UNCHECKED_CAST")
-                return VersahudViewModel(obdManager, settingsRepository, bluetoothAdapter, startLoopScope) as T
+                return VersahudViewModel(obdManager, settingsRepository, startLoopScope) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }
