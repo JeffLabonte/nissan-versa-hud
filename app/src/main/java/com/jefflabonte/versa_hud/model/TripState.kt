@@ -1,4 +1,4 @@
-package com.jefflabonte.versa_hud.domain.model
+package com.jefflabonte.versa_hud.model
 
 sealed class TripState {
     object Idle : TripState()

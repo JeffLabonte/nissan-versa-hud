@@ -1,17 +1,19 @@
 package com.jefflabonte.versa_hud.model
 
 /**
- * Simple DTO representing a single trip’s aggregate telemetry.
- * The fields are intentionally minimal; additional metrics can be added later.
+ * Canonical data model for trip tracking, serving as a single source of truth
+ * for all parameters used across the application (HUD, services, etc.).
  */
-
 data class TripData(
-    /** Total distance covered during the trip, in kilometres */
-    val distanceKm: Double = 0.0,
+    // Core Time Tracking
+    val startTime: Long = 0L,              // Timestamp when the current trip started (milliseconds)
+    val lastKnownTimestamp: Long = 0L,     // Timestamp of the last data point received (milliseconds)
 
-    /** Average speed over the entire trip (km/h). May be null if no data yet */
-    val avgSpeedKmh: Double? = null,
+    // Distance and Speed
+    val accumulatedDistanceKm: Float = 0.0f, // Total distance covered since startTime (kilometers)
+    val speeds: List<Float> = emptyList(),       // History/list of recorded speed measurements (km/h)
 
-    /** Total duration of the trip in seconds */
-    val totalTimeSeconds: Long = 0L
+    // Fuel Tracking
+    val fuelLevelStart: Float = 0.0f,     // Starting fuel level for the current trip (liters)
+    val fuelLevelCurrent: Float = 0.0f    // Current estimated fuel level (liters)
 )
