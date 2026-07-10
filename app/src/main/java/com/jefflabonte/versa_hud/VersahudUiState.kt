@@ -40,5 +40,7 @@ data class TripData(
     val coolantTempCurrent: String? = null,
     val fuelLevelStart: Float? = null,
     val fuelLevelCurrent: Float? = null,
+    val startTimeMillis: Long? = null,
+    val endTimeMillis: Long? = null,
     val lastKnownTimestamp: Long? = null
 )

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.jefflabonte.versa_hud.ui.BluetoothScreen
+import com.jefflabonte.versa_hud.ui.InfoScreen
+import com.jefflabonte.versa_hud.ui.SettingsScreen
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -79,11 +83,13 @@ fun VersahudApp() {
 
     val obdManager = remember { ObdManager() }
     val settingsRepository = remember { DataStoreSettingsRepository(context) }
+    val tripRepository = remember { FileTripRepository(context) }
 
     val viewModel: VersahudViewModel = viewModel(
         factory = VersahudViewModel.Factory(
             obdManager = obdManager,
-            settingsRepository = settingsRepository
+            settingsRepository = settingsRepository,
+            tripRepository = tripRepository
         )
     )
 
@@ -130,7 +136,7 @@ fun VersahudApp() {
             item(selected = uiState.currentDestination == AppDestinations.DASHBOARD, onClick = { viewModel.setDestination(AppDestinations.DASHBOARD) }, icon = { Icon(Icons.Default.Dashboard, "Dashboard") }, label = { Text("Dashboard") })
             item(selected = uiState.currentDestination == AppDestinations.CONNECT, onClick = { viewModel.setDestination(AppDestinations.CONNECT) }, icon = { Icon(Icons.Default.Bluetooth, "Bluetooth") }, label = { Text("Bluetooth") })
             item(selected = uiState.currentDestination == AppDestinations.SUMMARY, onClick = { viewModel.setDestination(AppDestinations.SUMMARY) }, icon = { Icon(Icons.Default.Info, "Info") }, label = { Text("Info") })
-            item(selected = uiState.currentDestination == AppDestinations.SETTINGS, onClick = { viewModel.setDestination(AppDestinations.SETTINGS) }, icon = { Icon(Icons.Default.Info, "Settings") }, label = { Text("Settings") })
+            item(selected = uiState.currentDestination == AppDestinations.SETTINGS, onClick = { viewModel.setDestination(AppDestinations.SETTINGS) }, icon = { Icon(Icons.Default.Settings, "Settings") }, label = { Text("Settings") })
         }
     ) {
         when (uiState.currentDestination) {
@@ -151,12 +157,30 @@ fun VersahudApp() {
                         pairedDevices = devices,
                         onDeviceSelected = { viewModel.connectToDevice(it) },
                         onCancel = { viewModel.cancelReconnect() },
-                        status = uiState.atzInfo
+                        status = uiState.atzInfo,
+                        isConnecting = uiState.isConnecting
                     )
                 } else {
-                    Text("Bluetooth permissions required", color = Color.White)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Tap to Grant", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { permissionLauncher.launch(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) })
+                    Column(
+                        modifier = Modifier.fillMaxSize().background(Color.Black),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Bluetooth permissions required", color = Color.White)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Tap to Grant",
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable {
+                                permissionLauncher.launch(
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                                        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+                                    else
+                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                                )
+                            }
+                        )
+                    }
                 }
             }
             AppDestinations.SUMMARY -> InfoScreen(uiState = uiState)

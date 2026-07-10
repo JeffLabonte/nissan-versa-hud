@@ -1,4 +1,4 @@
-package com.jefflabonte.versa_hud
+package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.jefflabonte.versa_hud.VersahudUiState
+import com.jefflabonte.versa_hud.InfoFormatter
 import com.jefflabonte.versa_hud.ui.InfoItem
 import java.util.Locale
 

@@ -1,4 +1,4 @@
-package com.jefflabonte.versa_hud
+package com.jefflabonte.versa_hud.ui
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice

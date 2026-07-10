@@ -5,14 +5,14 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class VersahudViewModel(
     private val obdManager: ObdManager,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val tripRepository: TripRepository
 ) : ViewModel() {
 
     // Constants for safety checks
@@ -50,7 +50,6 @@ class VersahudViewModel(
                     }
                 } else {
                      // Update state to reflect polled data even if not fully connected yet
-                     // (e.g., showing current fuel rate reading before connection)
                     _uiState.update { currentState.copy(
                         fuelRate = metrics.fuelRate ?: "...",
                         coolantTemp = metrics.coolantTemperature ?: "--",
@@ -76,11 +75,9 @@ class VersahudViewModel(
             if (result.isSuccess) {
                 settingsRepository.saveLastDeviceAddress(device.address)
 
-                // --- CRITICAL FIX START ---
                 // 2. If connection succeeds, we must explicitly start the monitoring loop.
                 obdManager.startDataMonitoring(viewModelScope)
                 Log.i("VersahudViewModel", "Successfully connected and started data monitoring.")
-                // --- CRITICAL FIX END ---
 
                 _uiState.update {
                     it.copy(
@@ -91,7 +88,12 @@ class VersahudViewModel(
                         connectedDeviceName = try { device.name } catch (_: SecurityException) { null } ?: device.address,
                         coolantTemp = obdManager.getCoolantTemperature() ?: "--",
                         // Initialize trip data with current readings immediately
-                        tripData = TripData(isInitialized = true, fuelLevelStart = obdManager.getFuelLevel(), lastKnownTimestamp = System.currentTimeMillis())
+                        tripData = TripData(
+                            isInitialized = true,
+                            fuelLevelStart = obdManager.getFuelLevel(),
+                            lastKnownTimestamp = System.currentTimeMillis(),
+                            startTimeMillis = System.currentTimeMillis()
+                        )
                     )
                 }
 
@@ -103,7 +105,10 @@ class VersahudViewModel(
 
     fun setDestination(destination: AppDestinations) {
         if (this@VersahudViewModel.uiState.value.currentDestination != destination && destination != AppDestinations.DASHBOARD) {
-             _uiState.update { it.copy(tripData = TripData(), accumulatedDistanceKm = 0.0, lastUpdateMillis = System.currentTimeMillis()) }
+             // Only reset trip data if we are NOT going to the summary screen
+             if (destination != AppDestinations.SUMMARY) {
+                _uiState.update { it.copy(tripData = TripData(), accumulatedDistanceKm = 0.0, lastUpdateMillis = System.currentTimeMillis()) }
+             }
         }
         _uiState.update { it.copy(currentDestination = destination, showNav = true) }
     }
@@ -132,11 +137,10 @@ class VersahudViewModel(
         var newAccumulatedDistance = currentState.accumulatedDistanceKm
         var nextShowNav = currentState.showNav
 
-        // --- 1. STALENESS CHECK (INTEGRITY CHECK 1) ---
+        // --- 1. STALENESS CHECK ---
         val timeSinceLastUpdate = now - currentState.lastUpdateMillis
         if (timeSinceLastUpdate > STALE_TIMEOUT_MS && !currentState.isConnecting) {
             Log.w("VersahudViewModel", "State stale: Last update was ${timeSinceLastUpdate}ms ago.")
-            // Only update lastUpdateMillis if it's truly stale and we aren't in a transition state
             _uiState.update { it.copy(lastUpdateMillis = now) }
             return
         }
@@ -159,21 +163,25 @@ class VersahudViewModel(
                 nextShowNav = true
                 newAccumulatedDistance += currentState.tripData.distanceKm
                 nextTripData = endTrip(currentState.tripData, metrics.fuelLevel)
+
+                // SAVE TRIP DATA TO FILE
+                viewModelScope.launch {
+                    tripRepository.saveTrip(nextTripData)
+                }
             }
             carNowOn && wasRunning -> {
                 // Continuing to run state
                 val dtHours = (now - currentState.lastUpdateMillis) / 3600000.0
                 if ((System.currentTimeMillis() - currentState.lastUpdateMillis) > MAX_ACCUMULATION_GAP_MS && dtHours == 0.0) {
-                    // Skip accumulation if the time gap is too large (and we haven't moved hours)
+                    // Skip accumulation if the time gap is too large
                 } else if (dtHours > 0.0) {
                     val fuelRateLph = parseFuelRateToLph(metrics.fuelRate ?: "...")
                     val newCoolantTemp = metrics.coolantTemperature ?: "--"
                     nextTripData = calculateNextTripData(currentState.tripData, metrics.speed, fuelRateLph, dtHours).copy(
                         lastKnownTimestamp = now,
-                        coolantTempCurrent = newCoolantTemp // Update current temp here
+                        coolantTempCurrent = newCoolantTemp
                     )
                 } else {
-                     // If running but no time passed, just update the necessary fields without changing trip data totals.
                      nextTripData = currentState.tripData.copy(
                          lastKnownTimestamp = now,
                          coolantTempCurrent = metrics.coolantTemperature ?: "--"
@@ -186,11 +194,11 @@ class VersahudViewModel(
         _uiState.update {
             it.copy(
                 isConnected = connected,
-                isCarOn = (metrics.rpm ?: 0) > 400, // Syncing with local logic
+                isCarOn = carNowOn,
                 currentSpeed = metrics.speed,
                 fuelRate = metrics.fuelRate ?: "...",
                 coolantTemp = metrics.coolantTemperature ?: "--",
-                tripData = nextTripData, // Use the updated trip data which now contains current temp
+                tripData = nextTripData,
                 currentDestination = nextDestination,
                 showNav = nextShowNav,
                 lastUpdateMillis = now,
@@ -199,13 +207,23 @@ class VersahudViewModel(
         }
     }
 
-    private fun startTrip(fuelLevel: Float?) = TripData(isInitialized = true, fuelLevelStart = fuelLevel, lastKnownTimestamp = System.currentTimeMillis())
-    private fun endTrip(data: TripData, fuelLevel: Float?) = data.copy(fuelLevelCurrent = fuelLevel)
+    private fun startTrip(fuelLevel: Float?) = TripData(
+        isInitialized = true,
+        fuelLevelStart = fuelLevel,
+        startTimeMillis = System.currentTimeMillis(),
+        lastKnownTimestamp = System.currentTimeMillis()
+    )
+
+    private fun endTrip(data: TripData, fuelLevel: Float?) = data.copy(
+        fuelLevelCurrent = fuelLevel,
+        endTimeMillis = System.currentTimeMillis()
+    )
+
     private fun parseFuelRateToLph(rate: String) = rate.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+
     private fun calculateNextTripData(data: TripData, speed: Int?, fuelRate: Double, dtHours: Double): TripData {
         val distance = (speed ?: 0) * dtHours
         val fuel = fuelRate * dtHours
-        // The coolant temperature is handled by the caller's copy() function to ensure it reflects the most current state.
         return data.copy(
             distanceKm = data.distanceKm + distance,
             fuelConsumedLiters = data.fuelConsumedLiters + fuel
@@ -214,12 +232,13 @@ class VersahudViewModel(
 
     class Factory(
         private val obdManager: ObdManager,
-        private val settingsRepository: SettingsRepository
+        private val settingsRepository: SettingsRepository,
+        private val tripRepository: TripRepository
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(VersahudViewModel::class.java)) {
                 @Suppress("UNCHECKED_CAST")
-                return VersahudViewModel(obdManager, settingsRepository) as T
+                return VersahudViewModel(obdManager, settingsRepository, tripRepository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }
