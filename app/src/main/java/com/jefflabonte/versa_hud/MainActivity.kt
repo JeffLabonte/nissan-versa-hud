@@ -83,8 +83,7 @@ fun VersahudApp() {
     val viewModel: VersahudViewModel = viewModel(
         factory = VersahudViewModel.Factory(
             obdManager = obdManager,
-            settingsRepository = settingsRepository,
-            startLoopScope = scope
+            settingsRepository = settingsRepository
         )
     )
 

@@ -1,6 +1,7 @@
 package com.jefflabonte.versa_hud
 
 import android.bluetooth.BluetoothDevice
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -11,8 +12,7 @@ import kotlinx.coroutines.launch
 
 class VersahudViewModel(
     private val obdManager: ObdManager,
-    private val settingsRepository: SettingsRepository,
-    startLoopScope: CoroutineScope // Accepts an external scope to start monitoring
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     // Constants for safety checks
@@ -27,8 +27,10 @@ class VersahudViewModel(
     private var connectionJob: Job? = null
 
     init {
-        // Start monitoring OBD data immediately using the passed scope
-        obdManager.startDataMonitoring(startLoopScope)
+        // Initially, start monitoring with placeholder data. This loop will be cancelled
+        // and restarted correctly when a device connects.
+        Log.d("VersahudViewModel", "Initializing ObdManager polling flow.")
+        obdManager.startDataMonitoring(viewModelScope)
 
         // Collect and process the flow of metrics to update state machine
         startCoreLogicFlow()
@@ -40,8 +42,20 @@ class VersahudViewModel(
     private fun startCoreLogicFlow() {
         obdManager.metricsFlow.onEach { metrics ->
             if (metrics != null) {
-                viewModelScope.launch {
-                    calculateState(metrics, System.currentTimeMillis())
+                // Only calculate state if the device is considered connected
+                val currentState = _uiState.value
+                if (currentState.isConnected || obdManager.getAtzInfo().contains("Connected")) {
+                    viewModelScope.launch {
+                        calculateState(metrics, System.currentTimeMillis())
+                    }
+                } else {
+                     // Update state to reflect polled data even if not fully connected yet
+                     // (e.g., showing current fuel rate reading before connection)
+                    _uiState.update { currentState.copy(
+                        fuelRate = metrics.fuelRate ?: "...",
+                        coolantTemp = metrics.coolantTemperature ?: "--",
+                        lastUpdateMillis = System.currentTimeMillis()
+                    )}
                 }
             }
         }.launchIn(viewModelScope)
@@ -50,15 +64,24 @@ class VersahudViewModel(
     fun connectToDevice(device: BluetoothDevice) {
         connectionJob?.cancel()
         connectionJob = viewModelScope.launch {
-            // Update status to show initialization has started
+            // 1. Update status to show initialization has started
             _uiState.update { it.copy(
                 isConnecting = true,
-                atzInfo = "Connecting to ${try { device.name } catch (_: SecurityException) { null } ?: device.address}..."
+                atzInfo = "Connecting to ${try { device.name } catch (_: SecurityException) { null } ?: device.address}...",
+                // Clear historical trip data while connecting
+                tripData = TripData()
             ) }
 
             val result = obdManager.connect(device)
             if (result.isSuccess) {
                 settingsRepository.saveLastDeviceAddress(device.address)
+
+                // --- CRITICAL FIX START ---
+                // 2. If connection succeeds, we must explicitly start the monitoring loop.
+                obdManager.startDataMonitoring(viewModelScope)
+                Log.i("VersahudViewModel", "Successfully connected and started data monitoring.")
+                // --- CRITICAL FIX END ---
+
                 _uiState.update {
                     it.copy(
                         isConnected = true,
@@ -67,9 +90,11 @@ class VersahudViewModel(
                         atzInfo = obdManager.getAtzInfo(),
                         connectedDeviceName = try { device.name } catch (_: SecurityException) { null } ?: device.address,
                         coolantTemp = obdManager.getCoolantTemperature() ?: "--",
+                        // Initialize trip data with current readings immediately
                         tripData = TripData(isInitialized = true, fuelLevelStart = obdManager.getFuelLevel(), lastKnownTimestamp = System.currentTimeMillis())
                     )
                 }
+
             } else {
                 _uiState.update { it.copy(isConnected = false, isConnecting = false, atzInfo = "Connection Failed", connectedDeviceName = null) }
             }
@@ -109,7 +134,9 @@ class VersahudViewModel(
 
         // --- 1. STALENESS CHECK (INTEGRITY CHECK 1) ---
         val timeSinceLastUpdate = now - currentState.lastUpdateMillis
-        if (timeSinceLastUpdate > STALE_TIMEOUT_MS) {
+        if (timeSinceLastUpdate > STALE_TIMEOUT_MS && !currentState.isConnecting) {
+            Log.w("VersahudViewModel", "State stale: Last update was ${timeSinceLastUpdate}ms ago.")
+            // Only update lastUpdateMillis if it's truly stale and we aren't in a transition state
             _uiState.update { it.copy(lastUpdateMillis = now) }
             return
         }
@@ -127,15 +154,17 @@ class VersahudViewModel(
                 )
             }
             !carNowOn && wasRunning -> {
+                // Transitioning from running to parked/off state
                 nextDestination = AppDestinations.SUMMARY
                 nextShowNav = true
                 newAccumulatedDistance += currentState.tripData.distanceKm
                 nextTripData = endTrip(currentState.tripData, metrics.fuelLevel)
             }
             carNowOn && wasRunning -> {
+                // Continuing to run state
                 val dtHours = (now - currentState.lastUpdateMillis) / 3600000.0
                 if ((System.currentTimeMillis() - currentState.lastUpdateMillis) > MAX_ACCUMULATION_GAP_MS && dtHours == 0.0) {
-                    // Skip accumulation
+                    // Skip accumulation if the time gap is too large (and we haven't moved hours)
                 } else if (dtHours > 0.0) {
                     val fuelRateLph = parseFuelRateToLph(metrics.fuelRate ?: "...")
                     val newCoolantTemp = metrics.coolantTemperature ?: "--"
@@ -143,6 +172,12 @@ class VersahudViewModel(
                         lastKnownTimestamp = now,
                         coolantTempCurrent = newCoolantTemp // Update current temp here
                     )
+                } else {
+                     // If running but no time passed, just update the necessary fields without changing trip data totals.
+                     nextTripData = currentState.tripData.copy(
+                         lastKnownTimestamp = now,
+                         coolantTempCurrent = metrics.coolantTemperature ?: "--"
+                     )
                 }
             }
         }
@@ -179,13 +214,12 @@ class VersahudViewModel(
 
     class Factory(
         private val obdManager: ObdManager,
-        private val settingsRepository: SettingsRepository,
-        private val startLoopScope: CoroutineScope
+        private val settingsRepository: SettingsRepository
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(VersahudViewModel::class.java)) {
                 @Suppress("UNCHECKED_CAST")
-                return VersahudViewModel(obdManager, settingsRepository, startLoopScope) as T
+                return VersahudViewModel(obdManager, settingsRepository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }
