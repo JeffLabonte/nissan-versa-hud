@@ -29,11 +29,11 @@ Versahud is a production-grade Android application that displays real-time vehic
     - Total Fuel Consumed (L).
     - Duration (HH:MM:SS).
     - Engine Coolant (Start and Current/Final Temperature).
-- **Persistence**: Summaries are automatically saved to the local file system.
+- **Persistence**: Summaries are automatically saved to the local Room database (`versahud_db`) once per trip — uninitialized or zero-distance trips are never written.
 - **Persistence Logic**: The last trip summary is preserved on the Info screen until a brand-new trip begins.
 
 ### 4. Connectivity & UX
-- **Auto-Reconnect**: Remembers and automatically attempts to connect to the last used OBD-II device.
+- **Auto-Reconnect**: Remembers and automatically attempts to connect to the last used OBD-II device (startup restore + persistent retry loop after mid-trip link loss).
 - **Landscape Optimization**: The dashboard is rotated 90 degrees for landscape mounting.
 - **Navigation Suite**: Adaptive navigation (side rail/bottom bar) that automatically hides during active driving to minimize distraction.
 - **Always-On Screen**: Prevents device sleep during an active session.
@@ -45,13 +45,13 @@ Versahud is a production-grade Android application that displays real-time vehic
 - **Reactive State**: `VersahudUiState` as the single source of truth, exposed via `StateFlow`.
 - **Concurrency**: Kotlin Coroutines and Flow for non-blocking I/O and telemetry streaming.
 - **Data Layer**:
-    - `ObdManager`: Handles Bluetooth socket lifecycles and ELM327 protocol initialization.
-    - `SettingsRepository`: Manages device preferences.
-    - `TripRepository`: Handles file-based storage for trip history.
+    - `BluetoothObdRepository`: Handles Bluetooth socket lifecycles and ELM327 protocol initialization.
+    - `DataStoreSettingsRepository`: Manages device preferences.
+    - `RoomTripRepository`: Handles Room-based storage for trip history.
 
 ---
 
 ## 📋 Quality Standards
-- **Unified Logic**: Connectivity status is determined centrally in the ViewModel based on physical link and data freshness.
-- **Robust Persistence**: Trip summaries are protected against accidental resets during navigation or reconnection.
-- **Unit Testing**: 100% logic coverage for state machine transitions and metrics parsing.
+- **Unified Logic**: Connectivity status is determined centrally in the ViewModel based on physical link and data freshness. Data is marked STALE when no valid response arrives within 5000ms (must exceed the 2s polling cadence).
+- **Robust Persistence**: Trip summaries are protected against accidental resets during navigation or reconnection; unexpected mid-trip disconnects finalize and persist partial totals exactly once.
+- **Unit Testing**: 100% logic coverage for state machine transitions and metrics parsing (JUnit 5 + MockK + Turbine).

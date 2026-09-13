@@ -110,17 +110,23 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         html.required.set(true)
     }
 
-    val fileFilter = listOf("**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*")
+    val fileFilter = listOf(
+        "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+        // DI/code-generation artifacts, not production logic
+        "**/Hilt_*", "**/*_Factory*", "**/*_HiltModules*", "**/*_MembersInjector*",
+        "**/di/**", "**/dagger/**", "**/hilt_aggregated_deps/**",
+        "**/*_Impl*", "**/*_Database_Impl*"
+    )
 
-    val debugTree = fileTree("${project.layout.buildDirectory.get()}/intermediates/javac/debug") {
-        setExcludes(fileFilter)
+    val classDirs = listOf(
+        "${project.layout.buildDirectory.get()}/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes",
+        "${project.layout.buildDirectory.get()}/intermediates/javac/debug",
+        "${project.layout.buildDirectory.get()}/tmp/kotlin-classes/debug"
+    ).map { dir ->
+        fileTree(dir) { setExcludes(fileFilter) }
     }
 
-    val kotlinDebugTree = fileTree("${project.layout.buildDirectory.get()}/tmp/kotlin-classes/debug") {
-        setExcludes(fileFilter)
-    }
-
-    classDirectories.setFrom(files(listOf(debugTree, kotlinDebugTree)))
+    classDirectories.setFrom(files(classDirs))
     sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
     executionData.setFrom(fileTree(project.layout.buildDirectory.get()).include("**/testDebugUnitTest.exec", "**/jacoco/*.exec"))
 }
