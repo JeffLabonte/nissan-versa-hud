@@ -11,5 +11,10 @@ interface ObdRepository {
     fun stopMonitoring()
     fun isConnected(): Boolean
     fun getAtzInfo(): String
-    fun close()
+
+    /**
+     * Cancels polling and closes the socket. Suspend-safe: blocking close
+     * is dispatched to the IO dispatcher internally.
+     */
+    suspend fun close()
 }

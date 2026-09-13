@@ -116,7 +116,10 @@ class VersahudViewModel @Inject constructor(
 
     fun cancelReconnect() {
         connectionJob?.cancel()
-        manageConnectionUseCase.close()
+        connectionJob = null
+        viewModelScope.launch {
+            manageConnectionUseCase.close()
+        }
         _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED, atzInfo = "Not Connected") }
     }
 
