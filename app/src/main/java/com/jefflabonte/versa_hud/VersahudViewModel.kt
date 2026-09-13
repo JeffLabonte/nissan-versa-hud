@@ -8,12 +8,16 @@ import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.model.TripTransition
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
+import com.jefflabonte.versa_hud.domain.system.BluetoothDeviceSource
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.ManageConnectionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -22,13 +26,19 @@ class VersahudViewModel @Inject constructor(
     private val getObdMetricsUseCase: GetObdMetricsUseCase,
     private val manageConnectionUseCase: ManageConnectionUseCase,
     private val calculateTripStatsUseCase: CalculateTripStatsUseCase,
-    private val tripRepository: TripRepository
+    private val tripRepository: TripRepository,
+    private val bluetoothDeviceSource: BluetoothDeviceSource
 ) : ViewModel() {
 
     private val TAG = "VersahudViewModel"
 
     companion object {
-        const val STALE_TIMEOUT_MS = 2000L
+        /**
+         * Data is stale when no OBD response has arrived for this long.
+         * Must exceed the polling interval (2s) plus expected command round-trip time.
+         */
+        const val STALE_TIMEOUT_MS = 5000L
+        const val RECONNECT_DELAY_MS = 3000L
     }
 
     private val _uiState = MutableStateFlow(VersahudUiState())
@@ -38,6 +48,7 @@ class VersahudViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var connectionJob: Job? = null
+    private var reconnectJob: Job? = null
 
     /** True once the current trip has been persisted; prevents duplicate rows. */
     private var tripSaved = false
@@ -54,53 +65,172 @@ class VersahudViewModel @Inject constructor(
             if (metrics != null) {
                 calculateState(metrics, now)
             } else {
-                val timeSinceLastUpdate = now - _uiState.value.lastUpdateMillis
-                val isStale = timeSinceLastUpdate > STALE_TIMEOUT_MS
-                val status = when {
-                    !manageConnectionUseCase.isConnected() -> ConnectionStatus.DISCONNECTED
-                    _uiState.value.connectionStatus == ConnectionStatus.CONNECTING -> ConnectionStatus.CONNECTING
-                    isStale -> ConnectionStatus.STALE
-                    else -> _uiState.value.connectionStatus
+                _uiState.update { state ->
+                    state.copy(
+                        connectionStatus = when {
+                            !manageConnectionUseCase.isConnected() -> onLinkLost(state, now)
+                            state.connectionStatus == ConnectionStatus.CONNECTING -> ConnectionStatus.CONNECTING
+                            (now - state.lastUpdateMillis) > STALE_TIMEOUT_MS -> ConnectionStatus.STALE
+                            else -> state.connectionStatus
+                        }
+                    )
                 }
-                _uiState.update { it.copy(connectionStatus = status) }
             }
         }.launchIn(viewModelScope)
     }
 
-    fun connectToDevice(device: BluetoothDevice) {
-        Log.i(TAG, "Connecting to device: ${device.address}")
-        connectionJob?.cancel()
-        connectionJob = viewModelScope.launch {
-            _uiState.update { it.copy(
-                connectionStatus = ConnectionStatus.CONNECTING,
-                atzInfo = "Connecting to ${try { device.name } catch (_: SecurityException) { null } ?: device.address}...",
-                lastUpdateMillis = System.currentTimeMillis()
-            ) }
+    // region Permissions
 
-            val result = manageConnectionUseCase.connect(device)
-            if (result.isSuccess) {
-                Log.i(TAG, "Connection successful")
-                getObdMetricsUseCase.startMonitoring()
+    /**
+     * Called from the Activity after a (re)check or grant of runtime permissions.
+     * Refreshes the paired-device list and attempts to restore the last connection.
+     */
+    fun onPermissionsResult(granted: Boolean) {
+        _uiState.update { it.copy(permissionsGranted = granted) }
+        if (!granted) return
 
-                _uiState.update {
-                    it.copy(
-                        connectionStatus = ConnectionStatus.CONNECTED,
-                        currentDestination = AppDestinations.DASHBOARD,
-                        atzInfo = manageConnectionUseCase.getAtzInfo(),
-                        connectedDeviceName = try { device.name } catch (_: SecurityException) { null } ?: device.address,
-                        lastUpdateMillis = System.currentTimeMillis()
-                    )
-                }
-            } else {
-                Log.e(TAG, "Connection failed: ${result.exceptionOrNull()?.message}")
-                _uiState.update { it.copy(
-                    connectionStatus = ConnectionStatus.DISCONNECTED,
-                    atzInfo = "Connection Failed",
-                    connectedDeviceName = null
-                ) }
+        refreshPairedDevices()
+
+        // Startup auto-reconnect (SPEC 4): restore the last used OBD adapter.
+        if (_uiState.value.connectionStatus == ConnectionStatus.DISCONNECTED &&
+            reconnectJob?.isActive != true
+        ) {
+            connectionJob = viewModelScope.launch {
+                manageConnectionUseCase.getSavedDevice()?.let { connectToDevice(it) }
             }
         }
     }
+
+    fun refreshPairedDevices() {
+        if (!_uiState.value.permissionsGranted) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val devices = bluetoothDeviceSource.pairedDevices()
+                .map { DeviceUi(address = it.address, name = bluetoothDeviceSource.displayName(it)) }
+            _uiState.update { it.copy(pairedDevices = devices) }
+        }
+    }
+
+    // endregion
+
+    // region Connection
+
+    fun connectToDevice(device: BluetoothDevice) {
+        Log.i(TAG, "Connecting to device: ${device.address}")
+        reconnectJob?.cancel()
+        reconnectJob = null
+        connectionJob = viewModelScope.launch {
+            _uiState.update { it.copy(connectionStatus = ConnectionStatus.CONNECTING) }
+            establishConnection(device)
+        }
+    }
+
+    /** Bridge for UI selections: resolves the framework device from a [DeviceUi]. */
+    fun connectToDeviceUi(device: DeviceUi) {
+        val real = bluetoothDeviceSource.getRemoteDevice(device.address) ?: return
+        connectToDevice(real)
+    }
+
+    private suspend fun establishConnection(device: BluetoothDevice) {
+        _uiState.update {
+            it.copy(
+                connectionStatus = ConnectionStatus.CONNECTING,
+                atzInfo = "Connecting to ${bluetoothDeviceSource.displayName(device) ?: device.address}...",
+                lastUpdateMillis = System.currentTimeMillis()
+            )
+        }
+
+        val result = manageConnectionUseCase.connect(device)
+        if (result.isSuccess) {
+            Log.i(TAG, "Connection successful")
+            getObdMetricsUseCase.startMonitoring()
+
+            _uiState.update {
+                it.copy(
+                    connectionStatus = ConnectionStatus.CONNECTED,
+                    currentDestination = AppDestinations.DASHBOARD,
+                    atzInfo = manageConnectionUseCase.getAtzInfo(),
+                    connectedDeviceName = bluetoothDeviceSource.displayName(device) ?: device.address,
+                    lastUpdateMillis = System.currentTimeMillis()
+                )
+            }
+        } else {
+            Log.e(TAG, "Connection failed: ${result.exceptionOrNull()?.message}")
+            _uiState.update { it.copy(
+                connectionStatus = ConnectionStatus.DISCONNECTED,
+                atzInfo = "Connection Failed",
+                connectedDeviceName = null
+            ) }
+        }
+    }
+
+    /** User-initiated stop of any connect/reconnect attempt. */
+    fun cancelReconnect() {
+        connectionJob?.cancel()
+        connectionJob = null
+        reconnectJob?.cancel()
+        reconnectJob = null
+        // Canceling mid-trip finalizes the partial trip so totals are not lost.
+        finalizeTripOnLinkLoss(System.currentTimeMillis())
+        viewModelScope.launch {
+            manageConnectionUseCase.close()
+        }
+        _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED, atzInfo = "Not Connected") }
+    }
+
+    /**
+     * Persistent auto-reconnect loop entered on unexpected mid-trip link loss.
+     * Tries the saved device every [RECONNECT_DELAY_MS] until success or cancel.
+     */
+    private fun startReconnectLoop() {
+        if (reconnectJob?.isActive == true) return
+        reconnectJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    connectionStatus = ConnectionStatus.OFFLINE,
+                    atzInfo = "Reconnecting..."
+                )
+            }
+            while (isActive) {
+                val device = manageConnectionUseCase.getSavedDevice() ?: break
+                Log.d(TAG, "Auto-reconnect attempt: ${device.address}")
+                val result = manageConnectionUseCase.connect(device)
+                if (result.isSuccess) {
+                    getObdMetricsUseCase.startMonitoring()
+                    _uiState.update {
+                        it.copy(
+                            connectionStatus = ConnectionStatus.CONNECTED,
+                            currentDestination = AppDestinations.DASHBOARD,
+                            atzInfo = manageConnectionUseCase.getAtzInfo(),
+                            connectedDeviceName = bluetoothDeviceSource.displayName(device) ?: device.address,
+                            lastUpdateMillis = System.currentTimeMillis()
+                        )
+                    }
+                    return@launch
+                }
+                delay(RECONNECT_DELAY_MS)
+            }
+            _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED) }
+        }
+    }
+
+    /**
+     * Policy for when the physical link is down. An active (unfinalized) trip
+     * transitions to OFFLINE with auto-reconnect; otherwise plain DISCONNECTED.
+     */
+    private fun onLinkLost(state: VersahudUiState, now: Long): ConnectionStatus {
+        val tripActive = state.tripData.isInitialized && state.tripData.endTimeMillis == null
+        return if (tripActive) {
+            finalizeTripOnLinkLoss(now)
+            startReconnectLoop()
+            ConnectionStatus.OFFLINE
+        } else {
+            ConnectionStatus.DISCONNECTED
+        }
+    }
+
+    // endregion
+
+    // region Navigation
 
     fun setDestination(destination: AppDestinations) {
         _uiState.update { it.copy(currentDestination = destination, showNav = true) }
@@ -114,14 +244,9 @@ class VersahudViewModel @Inject constructor(
         _uiState.update { it.copy(showNav = !it.showNav) }
     }
 
-    fun cancelReconnect() {
-        connectionJob?.cancel()
-        connectionJob = null
-        viewModelScope.launch {
-            manageConnectionUseCase.close()
-        }
-        _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED, atzInfo = "Not Connected") }
-    }
+    // endregion
+
+    // region Trip persistence
 
     /**
      * Persists the current trip once. Guarded so that:
@@ -138,6 +263,28 @@ class VersahudViewModel @Inject constructor(
             tripRepository.insertTrip(trip)
             Log.i(TAG, "Trip summary saved: ${trip.distanceKm} km")
         }
+    }
+
+    fun deleteTrip(trip: TripData) {
+        viewModelScope.launch {
+            tripRepository.deleteTrip(trip)
+        }
+    }
+
+    // endregion
+
+    /**
+     * Finalizes the active trip (sets endTime, marks the engine "off" so the next
+     * engine-on event starts a fresh trip) and persists the partial totals.
+     */
+    private fun finalizeTripOnLinkLoss(now: Long) {
+        _uiState.update { state ->
+            state.copy(
+                isCarOn = false,
+                tripData = state.tripData.copy(endTimeMillis = state.tripData.endTimeMillis ?: now)
+            )
+        }
+        saveTripSummary()
     }
 
     private fun calculateState(metrics: ObdMetrics, now: Long) {
@@ -162,25 +309,14 @@ class VersahudViewModel @Inject constructor(
             null -> Unit
         }
 
-        val timeSinceLastUpdate = now - currentState.lastUpdateMillis
-        val isStale = timeSinceLastUpdate > STALE_TIMEOUT_MS
-        val physicallyConnected = manageConnectionUseCase.isConnected()
+        // Data is arriving this instant: freshness is guaranteed by the fact of
+        // the emission, so STALE is only derived from a link up + empty payloads.
         val hasData = metrics.speed != null || metrics.rpm != null
-
+        val physicallyConnected = manageConnectionUseCase.isConnected()
         val status = when {
-            !physicallyConnected -> ConnectionStatus.DISCONNECTED
-            isStale || !hasData -> ConnectionStatus.STALE
-            else -> ConnectionStatus.CONNECTED
-        }
-
-        val nextDestination = when (result.transition) {
-            TripTransition.STARTED -> AppDestinations.DASHBOARD
-            TripTransition.ENDED -> AppDestinations.SUMMARY
-            null -> currentState.currentDestination
-        }
-        val nextShowNav = when (result.transition) {
-            TripTransition.ENDED -> true
-            else -> currentState.showNav
+            !physicallyConnected -> onLinkLost(currentState, now)
+            hasData -> ConnectionStatus.CONNECTED
+            else -> ConnectionStatus.STALE
         }
 
         _uiState.update {
@@ -189,8 +325,12 @@ class VersahudViewModel @Inject constructor(
                 isCarOn = (metrics.rpm ?: 0) > CalculateTripStatsUseCase.ENGINE_ON_RPM_THRESHOLD,
                 currentSpeed = metrics.speed,
                 tripData = result.tripData,
-                currentDestination = nextDestination,
-                showNav = nextShowNav,
+                currentDestination = when (result.transition) {
+                    TripTransition.STARTED -> AppDestinations.DASHBOARD
+                    TripTransition.ENDED -> AppDestinations.SUMMARY
+                    null -> it.currentDestination
+                },
+                showNav = if (result.transition == TripTransition.ENDED) true else it.showNav,
                 lastUpdateMillis = now,
                 obdProtocolLatencyMs = metrics.communicationDelayMs
             )

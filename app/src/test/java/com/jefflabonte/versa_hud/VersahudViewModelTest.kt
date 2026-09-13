@@ -5,6 +5,7 @@ import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.model.TripStateResult
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
+import com.jefflabonte.versa_hud.domain.system.BluetoothDeviceSource
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.ManageConnectionUseCase
@@ -26,6 +27,7 @@ class VersahudViewModelTest {
     private val manageConnectionUseCase: ManageConnectionUseCase = mockk(relaxed = true)
     private val calculateTripStatsUseCase: CalculateTripStatsUseCase = mockk(relaxed = true)
     private val tripRepository: TripRepository = mockk(relaxed = true)
+    private val bluetoothDeviceSource: BluetoothDeviceSource = mockk(relaxed = true)
 
     private lateinit var viewModel: VersahudViewModel
     private val testDispatcher = StandardTestDispatcher()
@@ -35,12 +37,14 @@ class VersahudViewModelTest {
         Dispatchers.setMain(testDispatcher)
         every { tripRepository.getAllTrips() } returns flowOf(emptyList())
         every { getObdMetricsUseCase() } returns MutableStateFlow(null)
+        every { bluetoothDeviceSource.displayName(any()) } returns "Mock Device"
 
         viewModel = VersahudViewModel(
             getObdMetricsUseCase,
             manageConnectionUseCase,
             calculateTripStatsUseCase,
-            tripRepository
+            tripRepository,
+            bluetoothDeviceSource
         )
     }
 
@@ -83,7 +87,8 @@ class VersahudViewModelTest {
             getObdMetricsUseCase,
             manageConnectionUseCase,
             calculateTripStatsUseCase,
-            tripRepository
+            tripRepository,
+            bluetoothDeviceSource
         )
 
         metricsFlow.value = metrics

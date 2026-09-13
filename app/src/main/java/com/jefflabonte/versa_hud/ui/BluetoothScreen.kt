@@ -1,80 +1,80 @@
 package com.jefflabonte.versa_hud.ui
 
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothDevice
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.jefflabonte.versa_hud.DeviceUi
+import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
+import com.jefflabonte.versa_hud.ui.theme.HudDivider
+import com.jefflabonte.versa_hud.ui.theme.HudMuted
 
 /**
- * Displays the list of paired Bluetooth devices for OBD-II selection.
+ * Displays the list of paired OBD-II adapters for selection.
+ * Stateless: all state arrives via parameters (UDF).
  */
 @Composable
 fun BluetoothScreen(
-    pairedDevices: List<BluetoothDevice>,
-    onDeviceSelected: (BluetoothDevice) -> Unit,
+    pairedDevices: List<DeviceUi>,
+    onDeviceSelected: (DeviceUi) -> Unit,
     onCancel: () -> Unit,
     status: String = "",
     isConnecting: Boolean = false
 ) {
-    val TAG = "BluetoothScreen"
-    Log.v(TAG, "Recomposing BluetoothScreen: status=$status, isConnecting=$isConnecting, deviceCount=${pairedDevices.size}")
+    val colors = MaterialTheme.colorScheme
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(colors.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(16.dp)
     ) {
         Text(
             text = "Select OBD-II Device",
-            style = MaterialTheme.typography.headlineMedium.copy(color = Color.White),
-            modifier = Modifier.padding(top = 16.dp, bottom = 16.dp)
+            style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
+            modifier = Modifier.padding(vertical = 16.dp)
         )
 
-        LazyColumn(
-            modifier = Modifier.weight(1f)
-        ) {
-            items(pairedDevices) { device ->
-                @SuppressLint("MissingPermission")
-                val deviceName = device.name ?: "Unknown Device"
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !isConnecting) {
-                            Log.d(TAG, "Device selected from list: $deviceName (${device.address})")
-                            onDeviceSelected(device)
-                        }
-                        .padding(vertical = 12.dp)
-                ) {
-                    Text(
-                        text = deviceName,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = if (isConnecting) Color.Gray else Color.White
-                        )
-                    )
-                    Text(
-                        text = device.address,
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color.LightGray)
-                    )
-                }
-                HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = Color.DarkGray)
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(pairedDevices, key = { it.address }) { device ->
+                DeviceRow(
+                    device = device,
+                    enabled = !isConnecting,
+                    onClick = { onDeviceSelected(device) }
+                )
+                HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = HudDivider)
             }
         }
 
-        // Connection status and Stop button area at the bottom
-        // Shown only in the context of an active or recent connection attempt
         if (isConnecting || (status.isNotEmpty() && status != "Not Connected")) {
             Column(
                 modifier = Modifier
@@ -85,18 +85,16 @@ fun BluetoothScreen(
                 if (status.isNotEmpty() && status != "Not Connected") {
                     Text(
                         text = status,
-                        style = MaterialTheme.typography.bodyMedium.copy(color = Color.LightGray),
+                        style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
-
                 if (isConnecting) {
                     Button(
-                        onClick = {
-                            Log.d(TAG, "Cancel button clicked")
-                            onCancel()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onCancel,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error
                         )
@@ -105,6 +103,46 @@ fun BluetoothScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DeviceRow(
+    device: DeviceUi,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp)
+            .semantics {
+                contentDescription = "Connect to ${device.displayName} at ${device.address}"
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Bluetooth,
+            contentDescription = null,
+            tint = if (enabled) colors.onBackground else ConnectionGray
+        )
+        Column {
+            Text(
+                text = device.displayName,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    color = if (enabled) colors.onBackground else ConnectionGray
+                )
+            )
+            Text(
+                text = device.address,
+                style = MaterialTheme.typography.bodySmall.copy(color = HudMuted)
+            )
         }
     }
 }

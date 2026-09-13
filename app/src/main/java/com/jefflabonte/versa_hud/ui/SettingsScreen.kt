@@ -1,112 +1,148 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.ui.theme.HudDivider
+import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Lists persisted trip summaries with per-trip delete.
+ * Stateless: all state arrives via parameters (UDF).
+ */
 @Composable
 fun SettingsScreen(
     savedTrips: List<TripData>,
-    onRefresh: () -> Unit
+    onDeleteTrip: (TripData) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(colors.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(16.dp)
     ) {
         Text(
             text = "Saved Trips",
-            style = MaterialTheme.typography.headlineMedium.copy(color = Color.White),
-            modifier = Modifier.padding(top = 16.dp, bottom = 16.dp)
+            style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
+            modifier = Modifier.padding(vertical = 16.dp)
         )
 
         if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text("No saved trips found", color = Color.LightGray)
+                Text("No saved trips found", color = HudMuted)
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f)
-            ) {
-                items(savedTrips) { trip ->
-                    TripItem(trip)
-                    HorizontalDivider(color = Color.DarkGray, modifier = Modifier.fillMaxWidth())
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(savedTrips, key = { it.id }) { trip ->
+                    TripItem(trip = trip, onDelete = { onDeleteTrip(trip) })
+                    HorizontalDivider(color = HudDivider, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
-
-        Button(
-            onClick = onRefresh,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.DarkGray,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Refresh List")
-        }
     }
 }
 
 @Composable
-fun TripItem(trip: TripData) {
-    Column(
+private fun TripItem(trip: TripData, onDelete: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val date = trip.lastKnownTimestamp?.let {
-            SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(it))
-        } ?: "Unknown Date"
-
-        Text(
-            text = date,
-            style = MaterialTheme.typography.titleMedium.copy(
-                color = Color.White,
-                fontWeight = FontWeight.Bold
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = formatDate(trip.lastKnownTimestamp),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = colors.onBackground,
+                    fontWeight = FontWeight.Bold
+                )
             )
-        )
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TripStat(
+                    label = "Distance",
+                    value = String.format(Locale.US, "%.2f km", trip.distanceKm)
+                )
+                TripStat(
+                    label = "Fuel",
+                    value = String.format(Locale.US, "%.2f L", trip.fuelConsumedLiters)
+                )
+                TripStat(label = "Coolant", value = trip.coolantTempCurrent ?: "--")
+            }
+        }
+
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(start = 8.dp)
         ) {
-            TripStat(label = "Distance", value = String.format(Locale.US, "%.2f km", trip.distanceKm))
-            TripStat(label = "Fuel", value = String.format(Locale.US, "%.2f L", trip.fuelConsumedLiters))
-            TripStat(label = "Coolant", value = trip.coolantTempCurrent ?: "--")
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "Delete trip",
+                tint = HudMuted
+            )
         }
     }
 }
 
+private fun formatDate(timestamp: Long?): String {
+    return timestamp?.let {
+        SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(it))
+    } ?: "Unknown Date"
+}
+
 @Composable
-fun TripStat(label: String, value: String) {
+private fun TripStat(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
     Column {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(color = Color.LightGray)
+            style = MaterialTheme.typography.labelSmall.copy(color = HudMuted)
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge.copy(color = Color.White)
+            style = MaterialTheme.typography.bodyLarge.copy(color = colors.onBackground)
         )
     }
 }

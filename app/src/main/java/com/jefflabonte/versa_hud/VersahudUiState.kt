@@ -9,7 +9,19 @@ enum class ConnectionStatus {
     DISCONNECTED,
     CONNECTING,
     STALE,      // Physical link is up, but no data received recently
-    CONNECTED   // Physical link is up and receiving fresh data
+    CONNECTED,  // Physical link is up and receiving fresh data
+    OFFLINE     // Unexpected link loss during an active trip; auto-reconnecting
+}
+
+/**
+ * UI-facing model for a paired Bluetooth device. Keeps framework types
+ * (BluetoothDevice) out of the composable layer.
+ */
+data class DeviceUi(
+    val address: String,
+    val name: String?
+) {
+    val displayName: String get() = name ?: "Unknown Device"
 }
 
 /**
@@ -25,7 +37,9 @@ data class VersahudUiState(
     val atzInfo: String = "Not Connected",
     val lastUpdateMillis: Long = System.currentTimeMillis(),
     val obdProtocolLatencyMs: Long? = null,
-    val connectedDeviceName: String? = null
+    val connectedDeviceName: String? = null,
+    val permissionsGranted: Boolean = false,
+    val pairedDevices: List<DeviceUi> = emptyList()
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE
     val isConnecting: Boolean get() = connectionStatus == ConnectionStatus.CONNECTING

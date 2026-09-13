@@ -1,23 +1,33 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.util.TripFormatter
+import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import java.util.Locale
 
+/**
+ * Trip summary screen. Stateless: all state arrives via parameters (UDF).
+ */
 @Composable
 fun InfoScreen(
     tripData: TripData,
     atzInfo: String
 ) {
+    val colors = MaterialTheme.colorScheme
     val tripDistance = String.format(Locale.US, "%.2f km", tripData.distanceKm)
 
     val avgSpeed = TripFormatter.formatAvgSpeed(tripData)
@@ -27,7 +37,7 @@ fun InfoScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(colors.background)
             .padding(32.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center,
@@ -43,7 +53,10 @@ fun InfoScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        InfoItem(label = "Fuel Level", value = tripData.fuelLevelCurrent?.let { String.format(Locale.US, "%.1f %%", it) } ?: "--")
+        InfoItem(
+            label = "Fuel Level",
+            value = tripData.fuelLevelCurrent?.let { String.format(Locale.US, "%.1f %%", it) } ?: "--"
+        )
         Spacer(modifier = Modifier.height(16.dp))
         InfoItem(label = "Coolant Temperature", value = tripData.coolantTempCurrent ?: "--")
         Spacer(modifier = Modifier.height(8.dp))
