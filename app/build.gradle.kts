@@ -67,11 +67,9 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.preference.ktx)
     implementation(libs.javax.inject)
 
     // Navigation
-    implementation(libs.navigation.compose)
     implementation(libs.hilt.navigation.compose)
 
     // Hilt
