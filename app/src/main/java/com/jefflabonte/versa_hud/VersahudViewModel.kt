@@ -13,12 +13,14 @@ import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.ManageConnectionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.jefflabonte.versa_hud.di.IoDispatcher
 import javax.inject.Inject
 
 @HiltViewModel
@@ -27,7 +29,8 @@ class VersahudViewModel @Inject constructor(
     private val manageConnectionUseCase: ManageConnectionUseCase,
     private val calculateTripStatsUseCase: CalculateTripStatsUseCase,
     private val tripRepository: TripRepository,
-    private val bluetoothDeviceSource: BluetoothDeviceSource
+    private val bluetoothDeviceSource: BluetoothDeviceSource,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     private val TAG = "VersahudViewModel"
@@ -103,7 +106,7 @@ class VersahudViewModel @Inject constructor(
 
     fun refreshPairedDevices() {
         if (!_uiState.value.permissionsGranted) return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             val devices = bluetoothDeviceSource.pairedDevices()
                 .map { DeviceUi(address = it.address, name = bluetoothDeviceSource.displayName(it)) }
             _uiState.update { it.copy(pairedDevices = devices) }

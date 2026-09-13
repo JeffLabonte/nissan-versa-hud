@@ -1,0 +1,100 @@
+package com.jefflabonte.versa_hud.ui
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.jefflabonte.versa_hud.DeviceUi
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BluetoothScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val devices = listOf(
+        DeviceUi(address = "AA:BB:CC:DD:EE:01", name = "OBD-II Reader"),
+        DeviceUi(address = "AA:BB:CC:DD:EE:02", name = null)
+    )
+
+    @Test
+    fun rendersAllPairedDevices() {
+        composeRule.setContent {
+            BluetoothScreen(pairedDevices = devices, onDeviceSelected = {}, onCancel = {})
+        }
+
+        composeRule.onNodeWithText("Select OBD-II Device").assertIsDisplayed()
+        composeRule.onNodeWithText("OBD-II Reader").assertIsDisplayed()
+        composeRule.onNodeWithText("Unknown Device").assertIsDisplayed()
+        composeRule.onNodeWithText("AA:BB:CC:DD:EE:02").assertIsDisplayed()
+    }
+
+    @Test
+    fun deviceSelectionInvokesCallback() {
+        var selected: DeviceUi? = null
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = devices,
+                onDeviceSelected = { selected = it },
+                onCancel = {}
+            )
+        }
+
+        composeRule.onNodeWithText("OBD-II Reader").performClick()
+        composeRule.waitUntil { selected != null }
+        assertEquals("AA:BB:CC:DD:EE:01", selected?.address)
+    }
+
+    @Test
+    fun connectingStateDisablesRowsAndShowsCancel() {
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = devices,
+                onDeviceSelected = {},
+                onCancel = {},
+                status = "Connecting to OBD-II Reader...",
+                isConnecting = true
+            )
+        }
+
+        composeRule.onNodeWithText("Stop Connection").assertIsDisplayed()
+        composeRule.onNodeWithText("Connecting to OBD-II Reader...").assertIsDisplayed()
+
+        composeRule.onAllNodesWithText("OBD-II Reader")[0].assertIsNotEnabled()
+    }
+
+    @Test
+    fun cancelConnectionInvokesCallback() {
+        var cancelled = false
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = devices,
+                onDeviceSelected = {},
+                onCancel = { cancelled = true },
+                status = "Connecting...",
+                isConnecting = true
+            )
+        }
+
+        composeRule.onNodeWithText("Stop Connection").performClick()
+        composeRule.waitUntil { cancelled }
+        assertEquals(true, cancelled)
+    }
+
+    @Test
+    fun idleStateShowsNoCancelButton() {
+        composeRule.setContent {
+            BluetoothScreen(pairedDevices = devices, onDeviceSelected = {}, onCancel = {})
+        }
+
+        composeRule.onAllNodesWithText("Stop Connection").assertCountEquals(0)
+    }
+}

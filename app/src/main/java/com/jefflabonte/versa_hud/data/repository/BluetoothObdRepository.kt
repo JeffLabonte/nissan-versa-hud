@@ -5,11 +5,12 @@ import com.jefflabonte.versa_hud.data.bluetooth.ObdSocket
 import com.jefflabonte.versa_hud.data.bluetooth.ObdSocketFactory
 import com.jefflabonte.versa_hud.data.local.ObdParser
 import com.jefflabonte.versa_hud.di.ApplicationScope
+import com.jefflabonte.versa_hud.di.IoDispatcher
 import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.repository.ObdRepository
 import android.bluetooth.BluetoothDevice
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -36,7 +37,8 @@ import javax.inject.Singleton
 @Singleton
 class BluetoothObdRepository @Inject constructor(
     private val socketFactory: ObdSocketFactory,
-    @ApplicationScope private val repositoryScope: CoroutineScope
+    @ApplicationScope private val repositoryScope: CoroutineScope,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ObdRepository {
     private val TAG = "BluetoothObdRepository"
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
@@ -54,14 +56,15 @@ class BluetoothObdRepository @Inject constructor(
 
     override fun isConnected(): Boolean = socket?.isConnected == true
 
-    override suspend fun connect(device: BluetoothDevice): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun connect(device: BluetoothDevice): Result<String> = withContext(ioDispatcher) {
         try {
             Log.d(TAG, "connect() called for device: ${device.address}")
             close()
 
             val newSocket = socketFactory.create(device, sppUuid)
-            newSocket.connect()
+            // Register before connect so the failure path can clean up the socket.
             socket = newSocket
+            newSocket.connect()
             Log.i(TAG, "Bluetooth socket connected.")
 
             socketMutex.withLock {
@@ -104,7 +107,7 @@ class BluetoothObdRepository @Inject constructor(
     }
 
     /** Reads one full metrics snapshot; individual field failures become nulls. */
-    private suspend fun pollMetricsOnce(): ObdMetrics = withContext(Dispatchers.IO) {
+    private suspend fun pollMetricsOnce(): ObdMetrics = withContext(ioDispatcher) {
         val startTime = System.currentTimeMillis()
         val metrics = ObdMetrics(
             speed = getSpeed(),
@@ -136,7 +139,7 @@ class BluetoothObdRepository @Inject constructor(
         ObdParser.parseFuelRateValue(sendCommandLocked("015E"))
     }
 
-    private suspend fun <T> runCommand(block: suspend () -> T?): T? = withContext(Dispatchers.IO) {
+    private suspend fun <T> runCommand(block: suspend () -> T?): T? = withContext(ioDispatcher) {
         if (!isConnected()) return@withContext null
         socketMutex.withLock {
             try {
@@ -191,7 +194,7 @@ class BluetoothObdRepository @Inject constructor(
     override suspend fun close() {
         pollingJob?.cancel()
         pollingJob = null
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             try {
                 socket?.close()
             } catch (e: IOException) {
