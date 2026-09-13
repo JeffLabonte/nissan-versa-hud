@@ -2,6 +2,7 @@ package com.jefflabonte.versa_hud.ui
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,9 @@ fun BluetoothScreen(
     status: String = "",
     isConnecting: Boolean = false
 ) {
+    val TAG = "BluetoothScreen"
+    Log.v(TAG, "Recomposing BluetoothScreen: status=$status, isConnecting=$isConnecting, deviceCount=${pairedDevices.size}")
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -48,7 +52,10 @@ fun BluetoothScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !isConnecting) { onDeviceSelected(device) }
+                        .clickable(enabled = !isConnecting) {
+                            Log.d(TAG, "Device selected from list: $deviceName (${device.address})")
+                            onDeviceSelected(device)
+                        }
                         .padding(vertical = 12.dp)
                 ) {
                     Text(
@@ -85,7 +92,10 @@ fun BluetoothScreen(
 
                 if (isConnecting) {
                     Button(
-                        onClick = { onCancel() },
+                        onClick = {
+                            Log.d(TAG, "Cancel button clicked")
+                            onCancel()
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error

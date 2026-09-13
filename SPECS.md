@@ -1,71 +1,57 @@
-# 📜 Versahud AI Development Specification (Merged V2)
+# 📜 Versahud Project Specification
 
-This document merges the core project specifications from **ARCHITECTURE.md** and **ARCHITECTURE_SPEC.md**, consolidating all functional, architectural, and quality mandates into a single source of truth for the VersaHUD application.
-
----
-
-## 📌 Project Overview & Goal
-
-> Build a robust, production‑grade Android application that displays real‑time vehicle telemetry data via Bluetooth OBDII while adhering to industry best practices. The app must provide real‑time speed and latency metrics, trip tracking with screen lock management, comprehensive post‑trip summaries, and persistent connection handling.
+## 📌 Project Overview
+Versahud is a production-grade Android application that displays real-time vehicle telemetry via a Bluetooth OBD-II (ELM327) adapter. It is designed for hands-free operation while driving, featuring automatic trip detection and detailed session summaries.
 
 ---
 
-## 📈 Core Feature Specifications
+## 📈 Core Features
 
-### 1. OBDII Data Acquisition & Display
-- **Speed** in *Kilometers per Hour (KM/H)* – convert from raw sensor units if necessary.
-- **Current Engine Coolant Temperature (`T`)** and other relevant metrics such as RPM, fuel level, etc.
-- **Latency Monitoring** – calculate end‑to‑end latency between sending an OBD request and receiving the response; display prominently on the main screen in milliseconds (ms).
+### 1. Dashboard (Real-Time Telemetry)
+- **Primary Metrics**:
+    - **Speed**: Displayed in KM/H.
+    - **Engine Coolant Temperature**: Current reading in °C.
+    - **Fuel Consumption Rate**: Real-time rate in L/h.
+- **Connection Health Monitoring**:
+    - **Status Indicator**: Clearly displays **CONNECTED** (Green), **STALE** (Orange), or **DISCONNECTED** (Red).
+    - **Latency Display**: Shows the Round-Trip Time (RTT) of the OBD protocol in milliseconds.
+    - **Staleness Logic**: Data is marked as **STALE** if no valid response is received for more than 2 seconds.
 
-### 2. Trip State Management & UX Flow
-| State | Description |
-|-------|-------------|
-| **Idle/Searching** | Shows connectivity status, allows manual connection setup, displays cached data. |
-| **Active Trip (Tracking)** | Screen lock is prevented (`FLAG_KEEP_SCREEN_ON`). All metrics are streamed; latency monitoring active. |
-| **Post‑Trip Summary** | Triggered when the trip ends or connection lost >1 min. Shows a detailed summary screen.
+### 2. Automatic Trip Lifecycle
+- **Trip Start**: Triggered automatically when Engine RPM > 400.
+- **Trip Accumulation**: Continuously calculates distance (km) and fuel consumed (L) based on speed and fuel rate.
+- **Trip End**: Triggered when the engine stops (RPM falls below 400).
+- **Summary Transition**: Upon trip completion, the app automatically transitions to the **Summary** screen.
 
-### 3. Post‑Trip Summary Report Generation
-Upon entering the summary state, display:
-- **Total Distance Traveled (km)**
-- **Fuel Consumption (L)** – derived from fuel level changes or tank capacity assumptions.
-- **Trip Duration** – formatted as HH:MM:SS.
-- **Engine Coolant Temperature Profile** – average, min, max temperatures.
+### 3. Trip Summary & Info
+- **Trip Data**:
+    - Total Distance Traveled (km).
+    - Total Fuel Consumed (L).
+    - Duration (HH:MM:SS).
+    - Engine Coolant (Start and Current/Final Temperature).
+- **Persistence**: Summaries are automatically saved to the local file system.
+- **Persistence Logic**: The last trip summary is preserved on the Info screen until a brand-new trip begins.
 
-### 4. Connection Persistence & Reliability
-- Persist the last connected Bluetooth OBDII device (MAC/address) using `SharedPreferences` or a local database.
-- On startup, automatically reconnect to this remembered device (“snatch” the connection as quickly as possible).
-
----
-
-## 🏗️ Architectural Principles & Development Mandates
-1. **Clean Architecture** – strict separation: *Presentation* (View/ViewModel), *Domain* (UseCases/Entities), *Data* (Repositories, DAOs). No business logic in UI.
-2. **SOLID Principles** – SRP, OCP, LSP, ISP, DIP.
-3. **DRY** – extract repeated calculations and formatters into utilities (`InfoFormatter`, `Utils`).
-4. **KISS** – keep implementations simple; avoid over‑engineering unless required for correctness or performance.
-5. **TDD/Testing** – 100 % test coverage mandatory: unit tests for business logic, integration tests simulating the full flow.
-6. **Code Standards** – Kotlin idiomatic code, Coroutines/Flow for async streams, StateFlow/SharedFlow for state.
+### 4. Connectivity & UX
+- **Auto-Reconnect**: Remembers and automatically attempts to connect to the last used OBD-II device.
+- **Landscape Optimization**: The dashboard is rotated 90 degrees for landscape mounting.
+- **Navigation Suite**: Adaptive navigation (side rail/bottom bar) that automatically hides during active driving to minimize distraction.
+- **Always-On Screen**: Prevents device sleep during an active session.
 
 ---
 
-## 📋 Implementation Roadmap (Phased Approach)
-1. **Phase 0: Setup & Foundation** – Robust Bluetooth abstraction and persistence of last device MAC.
-2. **Phase 1: Core Telemetry** – Speed capture + latency calculation.
-3. **Phase 2: Trip Lifecycle & Screen Lock** – Start/Stop trip, lock screen during active trip, unlock on completion.
-4. **Phase 3: Summary Generation** – Store time‑series data; compute distance, fuel usage, duration, coolant stats.
-5. **Phase 4: Finalization & QA** – Write comprehensive tests, review code for compliance with principles.
+## 🏗️ Architecture
+- **Pattern**: MVVM (Model-View-ViewModel) with Clean Architecture principles.
+- **Reactive State**: `VersahudUiState` as the single source of truth, exposed via `StateFlow`.
+- **Concurrency**: Kotlin Coroutines and Flow for non-blocking I/O and telemetry streaming.
+- **Data Layer**:
+    - `ObdManager`: Handles Bluetooth socket lifecycles and ELM327 protocol initialization.
+    - `SettingsRepository`: Manages device preferences.
+    - `TripRepository`: Handles file-based storage for trip history.
 
 ---
 
-## 🔧 Development Workflow
-Follow the `android-versahud-feature-workflow` skill strictly:
-- Review/Update model (`VersahudUiState.kt`).
-- Implement/Modify business logic in `VersahudViewModel.kt`.
-- Patch UI composables (`InfoScreen.kt`).
-- Create/update unit & integration tests.
-- Run `./gradlew test` until all checks pass with no warnings or failures.
-
----
-
-## 📚 Additional Notes
-- All new code should reside under `/home/jflabonte/AndroidStudioProjects/versahud` and follow the existing package structure.
-- The specification is a living document; updates must be reflected in `SPECS.md`.
+## 📋 Quality Standards
+- **Unified Logic**: Connectivity status is determined centrally in the ViewModel based on physical link and data freshness.
+- **Robust Persistence**: Trip summaries are protected against accidental resets during navigation or reconnection.
+- **Unit Testing**: 100% logic coverage for state machine transitions and metrics parsing.

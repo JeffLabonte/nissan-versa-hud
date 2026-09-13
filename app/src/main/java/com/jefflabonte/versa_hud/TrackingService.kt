@@ -10,6 +10,7 @@ import android.util.Log
  */
 class TrackingService(private val context: Context) : SystemLifecycleController {
 
+    private val TAG = "TrackingService"
     private var screenLockActive = false
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -17,6 +18,7 @@ class TrackingService(private val context: Context) : SystemLifecycleController 
      * Attempts to keep the screen awake and prevent accidental touch input while tracking.
      */
     override fun startTrackingScreenLock() {
+        Log.d(TAG, "startTrackingScreenLock() called. Current state: $screenLockActive")
         if (screenLockActive) return
 
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -31,22 +33,24 @@ class TrackingService(private val context: Context) : SystemLifecycleController 
             acquire(10 * 60 * 1000L /* 10 minutes */)
         }
         screenLockActive = true
-        Log.i("TrackingService", "Screen tracking lock ACQUIRED.")
+        Log.i(TAG, "Screen tracking lock ACQUIRED.")
     }
 
     /**
      * Releasing the system resource and allowing user interaction/sleep cycles to resume.
      */
     override fun stopTrackingScreenLock() {
+        Log.d(TAG, "stopTrackingScreenLock() called. Current state: $screenLockActive")
         if (!screenLockActive) return
 
         wakeLock?.let {
             if (it.isHeld) {
                 it.release()
+                Log.d(TAG, "WakeLock released")
             }
         }
         wakeLock = null
         screenLockActive = false
-        Log.i("TrackingService", "Screen tracking lock RELEASED.")
+        Log.i(TAG, "Screen tracking lock RELEASED.")
     }
 }

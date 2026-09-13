@@ -1,5 +1,6 @@
-package com.jefflabonte.versa_hud
+package com.jefflabonte.versa_hud.ui
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
@@ -11,12 +12,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.jefflabonte.versa_hud.VersahudUiState
 
 /**
  * Displayed when the connection to the OBD-II adapter is lost.
  */
 @Composable
 fun OfflineScreen(uiState: VersahudUiState, onCancel: () -> Unit) {
+    val TAG = "OfflineScreen"
+    Log.v(TAG, "Recomposing OfflineScreen: device=${uiState.connectedDeviceName}")
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -40,7 +45,10 @@ fun OfflineScreen(uiState: VersahudUiState, onCancel: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge.copy(color = Color.White)
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = onCancel) {
+            Button(onClick = {
+                Log.d(TAG, "Cancel button clicked")
+                onCancel()
+            }) {
                 Text("Cancel")
             }
             Spacer(modifier = Modifier.height(32.dp))
