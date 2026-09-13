@@ -1,14 +1,9 @@
 package com.jefflabonte.versa_hud.data.local
 
-import android.util.Log
-import java.util.Locale
-
 /**
- * Utility class for parsing OBD-II responses and formatting them for UI display.
+ * Utility object for parsing raw ELM327/OBD-II PID responses into typed values.
  */
 object ObdParser {
-
-    private const val TAG = "ObdParser"
 
     private fun cleanResponse(response: String): String {
         return response.replace(" ", "").replace("\r", "").replace("\n", "").replace(">", "")
@@ -79,6 +74,4 @@ object ObdParser {
             }
         } else null
     }
-
-    fun formatFuelConsumed(liters: Double): String = String.format(Locale.US, "%.3f L", liters)
 }

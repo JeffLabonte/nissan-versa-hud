@@ -72,6 +72,8 @@ class VersahudViewModelTest {
         val metrics = ObdMetrics(speed = 60, rpm = 2000)
         val metricsFlow = MutableStateFlow<ObdMetrics?>(null)
         every { getObdMetricsUseCase() } returns metricsFlow
+        every { manageConnectionUseCase.isConnected() } returns true
+        every { calculateTripStatsUseCase.calculateNextTripState(any(), any(), any(), any(), any()) } answers { it.invocation.args[1] as TripData }
 
         // Re-init to use the new flow
         viewModel = VersahudViewModel(

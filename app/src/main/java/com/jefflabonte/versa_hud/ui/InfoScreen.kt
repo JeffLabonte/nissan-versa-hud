@@ -9,9 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.jefflabonte.versa_hud.InfoFormatter
-import com.jefflabonte.versa_hud.ObdParser
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.domain.util.TripFormatter
 import java.util.Locale
 
 @Composable
@@ -21,10 +20,9 @@ fun InfoScreen(
 ) {
     val tripDistance = String.format(Locale.US, "%.2f km", tripData.distanceKm)
 
-    // Using existing formatters for now, will refactor them later
-    val avgSpeed = InfoFormatter.formatAvgSpeed(tripData)
-    val drivingTime = InfoFormatter.formatDrivingTime(tripData)
-    val fuelConsumed = ObdParser.formatFuelConsumed(tripData.fuelConsumedLiters)
+    val avgSpeed = TripFormatter.formatAvgSpeed(tripData)
+    val drivingTime = TripFormatter.formatDrivingTime(tripData)
+    val fuelConsumed = TripFormatter.formatFuelConsumed(tripData.fuelConsumedLiters)
 
     Column(
         modifier = Modifier

@@ -32,4 +32,6 @@ object TripFormatter {
 
         return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
     }
+
+    fun formatFuelConsumed(liters: Double): String = String.format(Locale.US, "%.3f L", liters)
 }
