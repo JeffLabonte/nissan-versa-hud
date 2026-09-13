@@ -3,6 +3,7 @@ package com.jefflabonte.versa_hud
 import app.cash.turbine.test
 import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.domain.model.TripStateResult
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
@@ -73,7 +74,9 @@ class VersahudViewModelTest {
         val metricsFlow = MutableStateFlow<ObdMetrics?>(null)
         every { getObdMetricsUseCase() } returns metricsFlow
         every { manageConnectionUseCase.isConnected() } returns true
-        every { calculateTripStatsUseCase.calculateNextTripState(any(), any(), any(), any(), any()) } answers { it.invocation.args[1] as TripData }
+        every { calculateTripStatsUseCase.calculateNextTripState(any(), any(), any(), any(), any()) } answers {
+            TripStateResult(tripData = it.invocation.args[1] as TripData)
+        }
 
         // Re-init to use the new flow
         viewModel = VersahudViewModel(

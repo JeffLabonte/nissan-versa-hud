@@ -4,7 +4,9 @@ import android.bluetooth.BluetoothDevice
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.domain.model.TripTransition
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
@@ -13,9 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
-import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 
 @HiltViewModel
 class VersahudViewModel @Inject constructor(
@@ -39,9 +39,11 @@ class VersahudViewModel @Inject constructor(
 
     private var connectionJob: Job? = null
 
+    /** True once the current trip has been persisted; prevents duplicate rows. */
+    private var tripSaved = false
+
     init {
         Log.d(TAG, "ViewModel initialized")
-        getObdMetricsUseCase.startMonitoring()
         startCoreLogicFlow()
     }
 
@@ -118,15 +120,26 @@ class VersahudViewModel @Inject constructor(
         _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED, atzInfo = "Not Connected") }
     }
 
+    /**
+     * Persists the current trip once. Guarded so that:
+     * - never-initialized or zero-distance trips are never written (no garbage rows),
+     * - the same trip cannot be saved twice (END transition + disconnect fallback).
+     */
     fun saveTripSummary() {
+        val trip = _uiState.value.tripData
+        if (!trip.isInitialized || tripSaved) return
+        if (trip.distanceKm <= 0.0 && trip.fuelConsumedLiters <= 0.0) return
+
+        tripSaved = true
         viewModelScope.launch {
-            tripRepository.insertTrip(_uiState.value.tripData)
+            tripRepository.insertTrip(trip)
+            Log.i(TAG, "Trip summary saved: ${trip.distanceKm} km")
         }
     }
 
     private fun calculateState(metrics: ObdMetrics, now: Long) {
         val currentState = _uiState.value
-        val nextTripData = calculateTripStatsUseCase.calculateNextTripState(
+        val result = calculateTripStatsUseCase.calculateNextTripState(
             metrics = metrics,
             currentState = currentState.tripData,
             lastUpdateMillis = currentState.lastUpdateMillis,
@@ -134,18 +147,16 @@ class VersahudViewModel @Inject constructor(
             isCarOn = currentState.isCarOn
         )
 
-        var nextDestination = currentState.currentDestination
-        var nextShowNav = currentState.showNav
-        var newAccumulatedDistance = currentState.accumulatedDistanceKm
-
-        // Detect transitions for navigation
-        if (nextTripData.startTimeMillis == now && !currentState.isCarOn) {
-            nextDestination = AppDestinations.DASHBOARD
-        } else if (nextTripData.endTimeMillis == now && currentState.isCarOn) {
-            nextDestination = AppDestinations.SUMMARY
-            nextShowNav = true
-            newAccumulatedDistance += currentState.tripData.distanceKm
-            saveTripSummary()
+        when (result.transition) {
+            TripTransition.STARTED -> {
+                tripSaved = false
+                Log.i(TAG, "Trip started")
+            }
+            TripTransition.ENDED -> {
+                Log.i(TAG, "Trip ended: ${result.tripData.distanceKm} km")
+                saveTripSummary()
+            }
+            null -> Unit
         }
 
         val timeSinceLastUpdate = now - currentState.lastUpdateMillis
@@ -155,23 +166,29 @@ class VersahudViewModel @Inject constructor(
 
         val status = when {
             !physicallyConnected -> ConnectionStatus.DISCONNECTED
-            isStale -> ConnectionStatus.STALE
-            !hasData -> ConnectionStatus.STALE
+            isStale || !hasData -> ConnectionStatus.STALE
             else -> ConnectionStatus.CONNECTED
+        }
+
+        val nextDestination = when (result.transition) {
+            TripTransition.STARTED -> AppDestinations.DASHBOARD
+            TripTransition.ENDED -> AppDestinations.SUMMARY
+            null -> currentState.currentDestination
+        }
+        val nextShowNav = when (result.transition) {
+            TripTransition.ENDED -> true
+            else -> currentState.showNav
         }
 
         _uiState.update {
             it.copy(
                 connectionStatus = status,
-                isCarOn = (metrics.rpm ?: 0) > 400,
+                isCarOn = (metrics.rpm ?: 0) > CalculateTripStatsUseCase.ENGINE_ON_RPM_THRESHOLD,
                 currentSpeed = metrics.speed,
-                fuelRate = metrics.fuelRate?.let { r -> String.format(Locale.US, "%.1f L/h", r) } ?: "...",
-                coolantTemp = metrics.coolantTemperature?.let { c -> "$c °C" } ?: "--",
-                tripData = nextTripData,
+                tripData = result.tripData,
                 currentDestination = nextDestination,
                 showNav = nextShowNav,
                 lastUpdateMillis = now,
-                accumulatedDistanceKm = newAccumulatedDistance,
                 obdProtocolLatencyMs = metrics.communicationDelayMs
             )
         }

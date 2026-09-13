@@ -2,12 +2,24 @@ package com.jefflabonte.versa_hud.domain.usecase
 
 import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.domain.model.TripStateResult
+import com.jefflabonte.versa_hud.domain.model.TripTransition
 import javax.inject.Inject
 
+/**
+ * Pure state machine that folds one OBD metrics cycle into the active [TripData].
+ *
+ * Guardrails (see ARCHITECTURE_README.md):
+ * - Accumulation is skipped when the update gap exceeds [MAX_ACCUMULATION_GAP_MS]
+ *   to prevent overestimating distance/fuel after long pauses or signal loss.
+ */
 class CalculateTripStatsUseCase @Inject constructor() {
 
     companion object {
         const val MAX_ACCUMULATION_GAP_MS = 15000L
+
+        /** RPM above this value is treated as "engine running". */
+        const val ENGINE_ON_RPM_THRESHOLD = 400
     }
 
     fun calculateNextTripState(
@@ -16,14 +28,14 @@ class CalculateTripStatsUseCase @Inject constructor() {
         lastUpdateMillis: Long,
         now: Long,
         isCarOn: Boolean
-    ): TripData {
-        val carNowOn = (metrics.rpm ?: 0) > 400
+    ): TripStateResult {
+        val carNowOn = (metrics.rpm ?: 0) > ENGINE_ON_RPM_THRESHOLD
         val wasRunning = isCarOn
 
         val fuelRateLph = metrics.fuelRate ?: 0.0
         val currentCoolantStr = metrics.coolantTemperature?.let { "$it °C" } ?: "--"
 
-        return when {
+        val (nextTripData, transition) = when {
             carNowOn && !wasRunning -> {
                 TripData(
                     isInitialized = true,
@@ -32,14 +44,14 @@ class CalculateTripStatsUseCase @Inject constructor() {
                     lastKnownTimestamp = now,
                     coolantTempStartC = currentCoolantStr,
                     coolantTempCurrent = currentCoolantStr
-                )
+                ) to TripTransition.STARTED
             }
             !carNowOn && wasRunning -> {
                 currentState.copy(
                     fuelLevelCurrent = metrics.fuelLevel,
                     endTimeMillis = now,
                     coolantTempCurrent = currentCoolantStr
-                )
+                ) to TripTransition.ENDED
             }
             carNowOn && wasRunning -> {
                 val timeSinceLastUpdate = now - lastUpdateMillis
@@ -52,21 +64,23 @@ class CalculateTripStatsUseCase @Inject constructor() {
                         fuelConsumedLiters = currentState.fuelConsumedLiters + fuel,
                         lastKnownTimestamp = now,
                         coolantTempCurrent = currentCoolantStr
-                    )
+                    ) to null
                 } else {
                     currentState.copy(
                         lastKnownTimestamp = now,
                         coolantTempCurrent = currentCoolantStr
-                    )
+                    ) to null
                 }
             }
             else -> {
                 if (currentState.isInitialized) {
-                    currentState.copy(coolantTempCurrent = currentCoolantStr)
+                    currentState.copy(coolantTempCurrent = currentCoolantStr) to null
                 } else {
-                    currentState
+                    currentState to null
                 }
             }
         }
+
+        return TripStateResult(tripData = nextTripData, transition = transition)
     }
 }

@@ -22,13 +22,10 @@ data class VersahudUiState(
     val tripData: TripData = TripData(),
     val showNav: Boolean = true,
     val currentSpeed: Int? = null,
-    val fuelRate: String = "...",
     val atzInfo: String = "Not Connected",
-    val coolantTemp: String = "--",
     val lastUpdateMillis: Long = System.currentTimeMillis(),
     val obdProtocolLatencyMs: Long? = null,
-    val connectedDeviceName: String? = null,
-    val accumulatedDistanceKm: Double = 0.0
+    val connectedDeviceName: String? = null
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE
     val isConnecting: Boolean get() = connectionStatus == ConnectionStatus.CONNECTING

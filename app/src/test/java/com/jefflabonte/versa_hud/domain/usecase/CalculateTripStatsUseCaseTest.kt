@@ -2,7 +2,10 @@ package com.jefflabonte.versa_hud.domain.usecase
 
 import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.domain.model.TripTransition
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -16,7 +19,7 @@ class CalculateTripStatsUseCaseTest {
         val currentState = TripData()
         val now = 1000L
 
-        val nextState = useCase.calculateNextTripState(
+        val result = useCase.calculateNextTripState(
             metrics = metrics,
             currentState = currentState,
             lastUpdateMillis = 0,
@@ -24,9 +27,32 @@ class CalculateTripStatsUseCaseTest {
             isCarOn = false
         )
 
-        assertTrue(nextState.isInitialized)
-        assertEquals(now, nextState.startTimeMillis)
-        assertEquals(50f, nextState.fuelLevelStart)
+        assertEquals(TripTransition.STARTED, result.transition)
+        assertTrue(result.tripData.isInitialized)
+        assertEquals(now, result.tripData.startTimeMillis)
+        assertEquals(50f, result.tripData.fuelLevelStart)
+    }
+
+    @Test
+    fun `end trip when engine stops`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            distanceKm = 12.0,
+            startTimeMillis = 1000L,
+            lastKnownTimestamp = 2000L
+        )
+
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 0, speed = 0),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true
+        )
+
+        assertEquals(TripTransition.ENDED, result.transition)
+        assertEquals(3000L, result.tripData.endTimeMillis)
+        assertEquals(12.0, result.tripData.distanceKm, 0.001)
     }
 
     @Test
@@ -44,7 +70,7 @@ class CalculateTripStatsUseCaseTest {
 
         val metrics = ObdMetrics(rpm = 2000, speed = 3600) // 3600 km/h = 1 km/s
 
-        val nextState = useCase.calculateNextTripState(
+        val result = useCase.calculateNextTripState(
             metrics = metrics,
             currentState = initialTrip,
             lastUpdateMillis = lastUpdate,
@@ -55,6 +81,88 @@ class CalculateTripStatsUseCaseTest {
         // 1 second at 3600 km/h is 1 km.
         // dtHours = 1000 / 3600000 = 1/3600
         // distance = 3600 * (1/3600) = 1.0 km
-        assertEquals(11.0, nextState.distanceKm, 0.001)
+        assertNull(result.transition)
+        assertEquals(11.0, result.tripData.distanceKm, 0.001)
+    }
+
+    @Test
+    fun `skip accumulation when gap exceeds max gap`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            distanceKm = 10.0,
+            startTimeMillis = 1000L,
+            lastKnownTimestamp = 2000L
+        )
+
+        val metrics = ObdMetrics(rpm = 2000, speed = 3600)
+
+        val result = useCase.calculateNextTripState(
+            metrics = metrics,
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 2000L + CalculateTripStatsUseCase.MAX_ACCUMULATION_GAP_MS + 1L,
+            isCarOn = true
+        )
+
+        assertNull(result.transition)
+        // Totals preserved, no overestimation after the long gap.
+        assertEquals(10.0, result.tripData.distanceKm, 0.001)
+    }
+
+    @Test
+    fun `accumulate fuel using fuel rate`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            fuelConsumedLiters = 1.0,
+            startTimeMillis = 1000L,
+            lastKnownTimestamp = 2000L
+        )
+
+        // 3600 L/h = 1 L/s
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, speed = 0, fuelRate = 3600.0),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true
+        )
+
+        assertNull(result.transition)
+        assertEquals(2.0, result.tripData.fuelConsumedLiters, 0.001)
+    }
+
+    @Test
+    fun `idle engine with uninitialized trip keeps state untouched`() {
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 0, speed = 0),
+            currentState = TripData(),
+            lastUpdateMillis = 0,
+            now = 1000L,
+            isCarOn = false
+        )
+
+        assertNull(result.transition)
+        assertFalse(result.tripData.isInitialized)
+    }
+
+    @Test
+    fun `idle engine with initialized trip keeps accumulated totals`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            distanceKm = 5.0,
+            startTimeMillis = 1000L
+        )
+
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 100, speed = 0),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = false
+        )
+
+        assertNull(result.transition)
+        assertEquals(5.0, result.tripData.distanceKm, 0.001)
+        assertTrue(result.tripData.isInitialized)
     }
 }
