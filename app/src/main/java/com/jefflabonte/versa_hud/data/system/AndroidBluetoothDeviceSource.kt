@@ -33,6 +33,12 @@ class AndroidBluetoothDeviceSource @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
+    override fun isEnabled(): Boolean {
+        if (!hasConnectPermission()) return false
+        return adapter?.isEnabled == true
+    }
+
+    @SuppressLint("MissingPermission")
     override fun pairedDevices(): List<BluetoothDevice> {
         if (!hasConnectPermission()) return emptyList()
         return adapter?.bondedDevices?.toList() ?: emptyList()

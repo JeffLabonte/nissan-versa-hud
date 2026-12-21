@@ -43,6 +43,12 @@ android {
         compose = true
     }
 
+    sourceSets {
+        getByName("androidTest") {
+            assets.directories.add("$projectDir/schemas")
+        }
+    }
+
     testOptions {
         unitTests {
             isReturnDefaultValues = true
@@ -95,10 +101,15 @@ dependencies {
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // JaCoCo coverage report task
@@ -128,5 +139,7 @@ tasks.register<JacocoReport>("jacocoTestReport") {
 
     classDirectories.setFrom(files(classDirs))
     sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
-    executionData.setFrom(fileTree(project.layout.buildDirectory.get()).include("**/testDebugUnitTest.exec", "**/jacoco/*.exec"))
+    executionData.setFrom(
+        files("${project.layout.buildDirectory.get()}/jacoco/testDebugUnitTest.exec")
+    )
 }

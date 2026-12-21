@@ -46,7 +46,8 @@ fun BluetoothScreen(
     onDeviceSelected: (DeviceUi) -> Unit,
     onCancel: () -> Unit,
     status: String = "",
-    isConnecting: Boolean = false
+    isConnecting: Boolean = false,
+    isBluetoothEnabled: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -64,14 +65,32 @@ fun BluetoothScreen(
             modifier = Modifier.padding(vertical = 16.dp)
         )
 
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            items(pairedDevices, key = { it.address }) { device ->
-                DeviceRow(
-                    device = device,
-                    enabled = !isConnecting,
-                    onClick = { onDeviceSelected(device) }
-                )
-                HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = HudDivider)
+        if (!isBluetoothEnabled) {
+            Text(
+                text = "Bluetooth is turned off. Enable it to select an OBD-II device.",
+                color = colors.onBackground,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp)
+            )
+        } else if (pairedDevices.isEmpty()) {
+            Text(
+                text = "No paired OBD-II devices found.",
+                color = colors.onBackground,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp)
+            )
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(pairedDevices, key = { it.address }) { device ->
+                    DeviceRow(
+                        device = device,
+                        enabled = !isConnecting,
+                        onClick = { onDeviceSelected(device) }
+                    )
+                    HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = HudDivider)
+                }
             }
         }
 

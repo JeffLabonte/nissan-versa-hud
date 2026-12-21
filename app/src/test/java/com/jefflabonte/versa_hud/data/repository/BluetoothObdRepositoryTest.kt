@@ -220,6 +220,41 @@ class BluetoothObdRepositoryTest {
         assertFalse(repository.isConnected())
         assertEquals("Not Connected", repository.getAtzInfo())
     }
+
+    @Test
+    fun `oversized response is rejected`() = runTest(testDispatcher) {
+        val scope = monitoringScope()
+        val repository = createRepository(scope)
+        socket.connected = true
+        socket.respond("ATZ", "A".repeat(4097))
+        listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0").forEach { socket.respond(it, "OK") }
+
+        val result = repository.connect(device)
+
+        assertTrue(result.isSuccess)
+        assertEquals("", result.getOrNull())
+        scope.cancel()
+    }
+
+    @Test
+    fun `polling failure clears metrics and closes socket`() = runTest(testDispatcher) {
+        val scope = monitoringScope()
+        val repository = createRepository(scope)
+        socket.connected = true
+        socket.respond("ATZ", "ELM327 v1.5")
+        listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0").forEach { socket.respond(it, "OK") }
+        repository.connect(device)
+        advanceUntilIdle()
+
+        socket.throwOnAvailable = true
+        repository.startMonitoring(intervalMs = 1000L)
+        advanceUntilIdle()
+
+        assertEquals(1, socket.closeCount)
+        assertFalse(repository.isConnected())
+        assertNull(repository.metricsFlow.value)
+        scope.cancel()
+    }
 }
 
 private class FakeObdSocket : ObdSocket {
@@ -230,6 +265,7 @@ private class FakeObdSocket : ObdSocket {
 
     private val responsesByCommand = mutableMapOf<String, String>()
     private val readBuffer = ArrayDeque<Int>()
+    var throwOnAvailable = false
 
     fun respond(command: String, response: String) {
         responsesByCommand[command] = response
@@ -255,7 +291,10 @@ private class FakeObdSocket : ObdSocket {
         }
     }
 
-    override fun available(): Int = readBuffer.size
+    override fun available(): Int {
+        if (throwOnAvailable) throw IllegalStateException("unexpected socket failure")
+        return readBuffer.size
+    }
 
     override fun read(): Int = if (readBuffer.isEmpty()) -1 else readBuffer.removeFirst()
 }

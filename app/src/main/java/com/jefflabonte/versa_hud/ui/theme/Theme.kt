@@ -1,14 +1,12 @@
 package com.jefflabonte.versa_hud.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 /**
- * Versahud is an in-vehicle head-up display: the UI must stay high-contrast
- * black-on-white regardless of system theme to remain legible in daylight.
+ * VersaHUD is an in-vehicle head-up display: keep the UI dark and high-contrast
+ * regardless of the device system theme to reduce glare while driving.
  */
 private val HudDarkColorScheme = darkColorScheme(
     primary = Purple80,
@@ -23,21 +21,10 @@ private val HudDarkColorScheme = darkColorScheme(
     outline = HudDivider
 )
 
-private val HudLightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-)
-
 @Composable
-fun VersahudTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val colorScheme = if (darkTheme) HudDarkColorScheme else HudLightColorScheme
-
+fun VersahudTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = HudDarkColorScheme,
         typography = Typography,
         content = content
     )

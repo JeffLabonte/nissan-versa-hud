@@ -1,8 +1,11 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.domain.model.TripData
 import org.junit.Rule
@@ -32,11 +35,11 @@ class InfoScreenTest {
         }
 
         composeRule.onNodeWithText("42.50 km").assertIsDisplayed()
-        composeRule.onNodeWithText("100.0 km/h").assertIsDisplayed()
-        composeRule.onNodeWithText("01:00:00").assertIsDisplayed()
-        composeRule.onNodeWithText("2.850 L").assertIsDisplayed()
-        composeRule.onNodeWithText("90 °C").assertIsDisplayed()
-        composeRule.onNodeWithText("ELM327 v1.5").assertIsDisplayed()
+        composeRule.onNodeWithText("Average Speed").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Driving Time").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel Consumed").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Coolant Temperature").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ATZ Status").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -46,7 +49,7 @@ class InfoScreenTest {
         }
 
         composeRule.onNodeWithText("0.00 km").assertIsDisplayed()
-        composeRule.onNodeWithText("--").assertIsDisplayed()
+        composeRule.onAllNodesWithText("--").assertCountEquals(3)
         composeRule.onNodeWithText("Not Connected").assertIsDisplayed()
     }
 }

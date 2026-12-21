@@ -1,36 +1,61 @@
-# OBD-II & Bluetooth Communication
+# OBD-II and Bluetooth communication
 
-The hardware interaction in VersaHUD happens in `ObdManager.kt`. If you've ever used `pyserial` or `socket` in Python, this will feel familiar.
+VersaHUD communicates with an ELM327-compatible OBD-II adapter over Bluetooth
+Classic RFCOMM using the Serial Port Profile (SPP).
 
-## Bluetooth SPP (Serial Port Profile)
-Android uses RFCOMM sockets for Bluetooth classic communication.
-- **Python equivalent**: `bluetooth` library or `socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)`.
+## Transport
 
-In Kotlin:
-```kotlin
-socket = device.createRfcommSocketToServiceRecord(sppUuid)
-socket?.connect()
+`BluetoothObdRepository` owns the socket through the `ObdSocket` abstraction.
+The SPP UUID is:
+
+```text
+00001101-0000-1000-8000-00805F9B34FB
 ```
 
-## The OBD-II Protocol (ELM327)
-The OBD-II adapter usually runs an ELM327 chip. It's essentially a serial-to-CAN bus bridge. Communication is strictly "Request-Response".
+The repository:
 
-1.  **Commands**: Text-based strings followed by a carriage return `\r`.
-2.  **Responses**: Text-based hex strings ending with a `>` prompt character.
+1. Creates and connects the socket on the IO dispatcher.
+2. Serialises command exchanges with a mutex.
+3. Initialises the adapter with `ATZ`, `ATE0`, `ATL0`, `ATS0`, `ATH0`, and
+   `ATSP0`.
+4. Sends each command with a carriage return.
+5. Reads until the ELM327 `>` prompt or the read timeout.
+6. Polls supported PIDs every two seconds while monitoring is active.
 
-### Example: Getting Speed
-- **Command**: `010D` (01 = current data, 0D = vehicle speed)
-- **Response**: `41 0D 64` (41 = response to 01, 0D = speed PID, 64 = 100 in hex)
-- **Calculation**: Hex `64` -> Decimal `100` km/h.
+`stopMonitoring()` cancels polling but keeps the socket open. `close()` cancels
+polling before closing the socket and clears the current metrics.
 
-### Python vs. Kotlin Parsing
-In Python, you might use `int(hex_val, 16)`. In Kotlin, it's `hexValue.toInt(16)`.
+## Supported metrics
 
-The `ObdManager` handles this loop:
-1.  `sendCommand(cmd)`
-2.  Wait for `>` (the "I'm ready" prompt from the adapter).
-3.  Clean up whitespace and "echoes".
-4.  Parse the bytes based on the PID formula.
+| Metric | Command | Positive response | Conversion |
+| --- | --- | --- | --- |
+| Speed | `010D` | `410D` | One byte, km/h |
+| RPM | `010C` | `410C` | `((A * 256) + B) / 4` |
+| Fuel level | `012F` | `412F` | `A * 100 / 255` |
+| Coolant temperature | `0105` | `4105` | `A - 40` °C |
+| Fuel rate | `015E` | `415E` | `((A * 256) + B) / 20` L/h |
 
-## Error Handling
-Unlike Python where you might catch `SerialException`, we catch `IOException` and `Exception` in Kotlin. If a connection drops, we nullify the socket and wait for the user (or auto-reconnect logic) to try again.
+Each PID is independent. A failed or unsupported PID becomes `null` while
+other fields in the same `ObdMetrics` snapshot remain usable.
+
+## Response parsing
+
+`ObdParser` removes whitespace, line endings, and the `>` prompt, then looks
+for the expected positive-response marker and validates the complete required
+hex payload before conversion. It returns `null` for missing, malformed, or
+truncated payloads.
+
+Adapter responses are untrusted input. Preserve the response-size bound,
+read-timeout, framing, and parser validation when changing this code. Do not
+pass raw adapter data into Compose or use it to construct commands.
+
+## Error and lifecycle handling
+
+Blocking socket operations stay on the injected IO dispatcher. Permission
+checks are handled by `AndroidBluetoothDeviceSource` and the Activity/ViewModel
+permission flow before a device is enumerated or connected.
+
+Connection failures return a failed `Result` and clean up the socket. An
+unexpected link loss during an active trip is handled by the ViewModel, which
+finalises the partial trip and may retry the saved device while the app process
+remains active.

@@ -62,6 +62,7 @@ class VersahudViewModelTest {
         every { tripRepository.getAllTrips() } returns flowOf(emptyList())
         every { getObdMetricsUseCase() } returns metricsFlow
         every { bluetoothDeviceSource.displayName(any()) } returns "Mock OBD"
+        every { bluetoothDeviceSource.isEnabled() } returns true
         every { bluetoothDeviceSource.pairedDevices() } returns emptyList()
         every { testDevice.name } returns "Mock OBD"
 
@@ -290,6 +291,22 @@ class VersahudViewModelTest {
     }
 
     @Test
+    fun `disabled Bluetooth clears paired devices`() = runTest(testDispatcher) {
+        every { bluetoothDeviceSource.isEnabled() } returns false
+        every { bluetoothDeviceSource.pairedDevices() } returns listOf(testDevice)
+
+        viewModel.onPermissionsResult(granted = true)
+        advanceUntilIdle()
+
+        viewModel.uiState.test {
+            val state = awaitItem()
+            assertFalse(state.bluetoothEnabled)
+            assertTrue(state.pairedDevices.isEmpty())
+        }
+        verify(exactly = 0) { bluetoothDeviceSource.pairedDevices() }
+    }
+
+    @Test
     fun `permissions denied does not list devices or reconnect`() = runTest(testDispatcher) {
         viewModel.onPermissionsResult(granted = false)
         advanceUntilIdle()
@@ -342,6 +359,22 @@ class VersahudViewModelTest {
         viewModel.saveTripSummary()
         advanceUntilIdle()
         coVerify(exactly = 0) { tripRepository.insertTrip(any()) }
+    }
+
+    @Test
+    fun `concurrent save requests insert a trip once`() = runTest(testDispatcher) {
+        coEvery { manageConnectionUseCase.isConnected() } returns true
+        metricsFlow.value = ObdMetrics(rpm = 1000, speed = 0)
+        advanceUntilIdle()
+        advanceTimeBy(1000L)
+        metricsFlow.value = ObdMetrics(rpm = 2000, speed = 3600)
+        advanceUntilIdle()
+
+        viewModel.saveTripSummary()
+        viewModel.saveTripSummary()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { tripRepository.insertTrip(any()) }
     }
 
     @Test

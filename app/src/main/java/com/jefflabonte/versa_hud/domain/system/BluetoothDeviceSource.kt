@@ -7,6 +7,9 @@ import android.bluetooth.BluetoothDevice
  * never touches [android.bluetooth.BluetoothManager] or raw permissions.
  */
 interface BluetoothDeviceSource {
+    /** Whether the system Bluetooth adapter is currently enabled. */
+    fun isEnabled(): Boolean
+
     /** Paired devices visible to this app (empty when permission is missing). */
     fun pairedDevices(): List<BluetoothDevice>
 

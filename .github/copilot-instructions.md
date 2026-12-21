@@ -1,355 +1,207 @@
-# VersaHUD - Copilot Instructions
+# VersaHUD Copilot Instructions
 
-VersaHUD is an Android/Kotlin application that functions as a Head-Up Display (HUD) for cars. It connects via Bluetooth to OBD-II adapters to display real-time vehicle data (speed, RPM, fuel consumption, etc.).
+VersaHUD is a single-module Android application written in Kotlin. It connects to
+OBD-II adapters over Bluetooth SPP and displays live vehicle metrics and trip
+information using Jetpack Compose.
 
-## Build & Test Commands
+## Build, test, and lint
 
-**Build the app:**
+The project uses the Gradle wrapper and Kotlin DSL:
+
 ```bash
 ./gradlew build
-```
-
-**Run debug build:**
-```bash
 ./gradlew assembleDebug
+./gradlew test
+./gradlew lint
+./gradlew jacocoTestReport
 ```
 
-**Run tests:**
+Run instrumented and Compose UI tests with a connected emulator or device:
+
 ```bash
-./gradlew test                    # Unit tests
-./gradlew connectedAndroidTest    # Instrumented tests on device/emulator
+./gradlew connectedDebugAndroidTest
 ```
 
-**Run a single test:**
+Run one JVM test class or method with the debug unit-test task:
+
 ```bash
-./gradlew test --tests ClassName.testMethodName
+./gradlew :app:testDebugUnitTest \
+  --tests 'com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCaseTest'
+
+./gradlew :app:testDebugUnitTest \
+  --tests 'com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCaseTest.testMethodName'
 ```
 
-**Check Gradle versions:**
-```bash
-./gradlew --version
-```
+Unit tests are under `app/src/test`; instrumented tests are under
+`app/src/androidTest`. The project uses JUnit 5, MockK, Turbine, and coroutine
+test support. JaCoCo is configured by the `jacocoTestReport` task. Android lint
+is available through `lint`; Detekt and ktlint are not configured.
 
-**Clean build:**
-```bash
-./gradlew clean build
-```
+Formatting is governed by `.editorconfig`: Kotlin and Kotlin DSL files use
+2-space indentation, a 100-character limit, trailing-whitespace removal, final
+newlines, and the repository's configured import layout.
 
-## Code Formatting & Linting
+## Architecture
 
-This project follows **Google Kotlin Style Guide** and **Android Code Style Guidelines**.
+The application follows a layered MVVM design:
 
-### Code Formatting Rules
+- `MainActivity` hosts the Compose UI, navigation, lifecycle-aware state
+  collection, and Hilt-provided dependencies.
+- `VersahudViewModel` owns UI state and coordinates connection, monitoring,
+  settings, trip calculations, and trip persistence. Expose UI state as a
+  read-only `StateFlow` and update immutable state with `copy`.
+- `domain` contains models, repository interfaces, Bluetooth device abstractions,
+  formatters, and use cases. Keep trip calculations in domain use cases rather
+  than in Compose code or repository implementations.
+- `data` contains Android/Bluetooth implementations, OBD parsing, socket
+  abstractions, DataStore settings persistence, and Room trip persistence.
+- `di` contains Hilt modules. ViewModels use Hilt injection (`@HiltViewModel`);
+  do not recreate the old pattern of constructing dependencies in a Compose
+  scope or custom ViewModel factory.
 
-**Indentation & Spacing:**
-- Use **2 spaces** for indentation (not tabs)
-- Max line length: **100 characters**
-- No trailing whitespace
-- Single blank line between class members
+Live metrics are polled by `BluetoothObdRepository.startMonitoring(intervalMs)`,
+which defaults to 2000 ms. `VersahudViewModel.startCoreLogicFlow()` consumes
+the repository flow, applies stale-data handling, updates the UI state, and
+coordinates trip transitions. The implemented stale-data timeout is 5000 ms.
 
-**Kotlin Naming Conventions:**
-- `ClassName`: PascalCase for classes, interfaces, enums
-- `functionName()`: camelCase for functions and local variables
-- `CONSTANT_NAME`: UPPER_SNAKE_CASE for object constants only
-- `_privateField`: Leading underscore for private mutable properties (e.g., `_uiState`)
-- Avoid single-letter variable names except loop counters (`i`, `j`)
+Trip calculations are centralised in `CalculateTripStatsUseCase`. Engine-on
+transition detection uses RPM greater than 400, and accumulation skips samples
+with gaps greater than 15000 ms. Trip finalisation and persistence must remain
+guarded against duplicate or empty trips.
 
-**Imports:**
-- Organize imports: `android.*` → `androidx.*` → `com.*` → `kotlinx.*` → `java.*` → `kotlin.*`
-- No wildcard imports (`import com.example.*`)
-- Remove unused imports
+Settings are persisted with Preferences DataStore. Trip history is persisted
+with Room. Keep both behind their domain repository interfaces.
 
-**Strings & String Resources:**
-- All user-facing strings must be in `strings.xml` (not hardcoded)
-- Use `String.format(Locale.US, ...)` for locale-safe formatting
-- String literals with `\r\n` or similar use raw strings when possible
+## Repository-specific conventions
 
-**Multiline Statements:**
-```kotlin
-// ✓ Good
-val result = function(
-    argument1,
-    argument2,
-    argument3
-)
+### Bluetooth and OBD
 
-// ✗ Bad
-val result = function(argument1, argument2, argument3)
-```
+- Use the Bluetooth SPP UUID
+  `00001101-0000-1000-8000-00805F9B34FB`.
+- OBD communication and response decoding are implemented by
+  `BluetoothObdRepository` and `ObdParser`; do not add protocol logic to the
+  UI layer.
+- OBD responses are prompt-terminated and require hex parsing. Preserve the
+  existing command/response normalisation and parser behaviour when adding PIDs.
+- Blocking socket work runs on the IO dispatcher.
+- Stopping monitoring cancels polling but does not close the socket. Closing a
+  connection cancels polling before closing the socket.
 
-**Function Spacing:**
-```kotlin
-fun exampleFunction() {
-    // opening brace on same line
-    val x = 1
-    val y = 2
-}
+### State and asynchronous work
 
-// single blank line between functions
-fun anotherFunction() {
-    // ...
-}
-```
+- Keep UI-facing state in `VersahudUiState` and expose it through
+  `collectAsStateWithLifecycle()` in Compose.
+- Use `viewModelScope` for ViewModel coroutines and preserve structured
+  cancellation.
+- Keep hardware and persistence access out of Composables; use repositories and
+  use cases.
+- Keep user-visible strings in Android string resources.
 
-**Data Class & Object Declaration:**
-```kotlin
-// ✓ Good: 2-space indentation for properties
-data class VersahudUiState(
-  val currentDestination: AppDestinations = AppDestinations.CONNECT,
-  val isConnected: Boolean = false,
-  val currentSpeed: Int? = null
-)
-```
+### Permissions and device discovery
 
-### Linting Best Practices (Google Android)
+- Permission requests belong in the Activity layer. On Android 12 and newer,
+  request `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`; on older Android versions,
+  request fine location as required by Bluetooth discovery.
+- Do not enumerate paired devices until the required permissions are granted.
+  Report the combined permission result to the ViewModel, which refreshes the
+  device list and may reconnect the saved adapter.
+- Keep the manifest permissions and runtime-permission checks in sync when
+  changing Bluetooth behaviour.
 
-**Null Safety:**
-- Use nullable types (`String?`) explicitly; prefer non-null defaults
-- Use Elvis operator: `value ?: default`
-- Avoid `!!` operator (non-null assertion) except in guaranteed-safe contexts
+### Navigation and Compose UI
 
-**Collections:**
-- Prefer immutable collections (`listOf`, `mapOf`) for read-only data
-- Use `mutableListOf` only when mutations are needed
-- Use sequences for chained operations on large collections
+- Navigation is state-driven rather than based on a `NavController` graph.
+  `VersahudUiState.currentDestination` selects the screen and `showNav` controls
+  adaptive navigation visibility.
+- Route user navigation through ViewModel methods. Preserve the dashboard's
+  full-screen tap toggle and its automatic navigation hide after three seconds.
+- Keep screen-specific UI in the existing `ui` packages and keep connection,
+  trip, and settings decisions in the ViewModel.
+- Add new user-facing text to `res/values/strings.xml` rather than adding more
+  hard-coded labels or accessibility descriptions.
 
-**Scope Functions:**
-```kotlin
-// ✓ Prefer `apply` for object configuration
-socket?.apply {
-    connect()
-    inputStream
-}
+### Connection lifecycle and reconnect behaviour
 
-// ✓ Prefer `with` for multiple operations
-with(viewModel.state) {
-    currentSpeed
-    isConnected
-}
+- `BluetoothObdRepository` is a singleton with application-scoped monitoring.
+  `stopMonitoring()` cancels polling but retains the socket; `close()` cancels
+  polling before closing the socket and clears metrics.
+- Serialise socket command exchanges with the repository's mutex and keep
+  blocking socket operations on the IO dispatcher.
+- A manual connection cancels reconnect attempts. Unexpected link loss during an
+  active trip finalises and saves that trip, switches the UI to OFFLINE, and
+  retries the saved adapter every three seconds until success or cancellation.
+- Do not turn every disconnect into an unconditional reconnect loop; preserve
+  the distinction between manual disconnects, failed connections, and link loss.
 
-// Avoid nesting multiple scope functions
-```
+### Freshness and partial failures
 
-**Resources & Cleanup:**
-```kotlin
-// ✓ Good: Resource cleanup
-try {
-    socket?.connect()
-} catch (e: IOException) {
-    close()
-    Result.failure(e)
-} finally {
-    socket?.close()
-}
-```
-
-**Extension Functions:**
-- Document with KDoc comments when non-obvious
-- Place in separate `*Extensions.kt` file if used across multiple files
-
-**Coroutine Safety:**
-- Always launch coroutines in `viewModelScope` (not `GlobalScope`)
-- Specify dispatcher explicitly: `withContext(Dispatchers.IO)` or `Dispatchers.Main`
-- Use `try-catch` around suspend functions
-
-**Logging:**
-```kotlin
-// Use Android Log, not System.out.println
-Log.d("TAG", "Debug message")       // Debug
-Log.i("TAG", "Info message")        // Info
-Log.w("TAG", "Warning message")     // Warning
-Log.e("TAG", "Error message", e)    // Error with exception
-```
-
-**Comments:**
-- Prefer self-documenting code over comments
-- Use KDoc (`/** */`) for public APIs and complex logic
-- Avoid obvious comments (`i++ // increment i`)
-- Reference bug/issue IDs in comments when applicable
-
-**Performance:**
-- Avoid creating objects in loops or frequent callbacks
-- Use `@SuppressLint("MissingPermission")` only when permissions are guaranteed
-- Don't perform heavy I/O on main thread; use coroutines
-
-**Testing:**
-- Test file names: `ClassName + "Test"` (e.g., `ObdManagerTest.kt`)
-- Place in `src/test/java/` (unit tests) or `src/androidTest/java/` (instrumented)
-- Use descriptive test names: `testShouldReturnSpeedWhenCommandSucceeds()`
-
-### Setting Up Code Quality Tools
-
-**For IDE Integration (Android Studio/IntelliJ):**
-1. EditorConfig is already configured (`.editorconfig`)
-2. Open `Preferences/Settings` → `Editor` → `Code Style` → `Kotlin`
-3. Enable "Optimize imports" and "Reformat code" on save
-4. Code style automatically inherits from `.editorconfig`
-
-**Recommended Gradle Plugins (Optional - to add if needed):**
-
-Add to `app/build.gradle.kts` to enable linting:
-```kotlin
-plugins {
-    id("io.gitlab.arturbosch.detekt") version "1.23.6"
-}
-
-detekt {
-    config.setFrom("detekt-config.yml")
-    buildUponDefaultConfig = true
-    allRules = false
-}
-
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
-    reports {
-        html.required.set(true)
-        txt.required.set(false)
-    }
-}
-```
-
-**Run Detekt (if added):**
-```bash
-./gradlew detekt              # Full analysis
-./gradlew detektBaseline      # Generate baseline for incremental checks
-```
-
-**Format Code with IDE Built-in Tools:**
-```bash
-# In Android Studio: Code → Reformat Code (Ctrl+Alt+L / Cmd+Option+L)
-# Or enable "Reformat Code on Save" in Editor settings
-```
-
-**Manual Format Check Script (optional):**
-```bash
-# Use Kotlin's built-in formatter via IDE or IDE-agnostic tools
-# Recommended: Use Android Studio built-in formatter with EditorConfig
-```
-
-## Project Structure
-
-```
-.
-├── .editorconfig             # Code style rules (Google Android style)
-├── .github/
-│   └── copilot-instructions.md
-├── app/src/main/java/com/jefflabonte/versa_hud/
-│   ├── MainActivity.kt           # UI entry point (Jetpack Compose)
-│   ├── VersahudViewModel.kt      # State management & business logic (MVVM pattern)
-│   ├── ObdManager.kt             # Bluetooth/OBD-II communication driver
-│   ├── SettingsRepository.kt     # DataStore-based settings persistence
-│   └── ui/theme/                 # Material3 theme definitions
-├── docs/                     # Architecture and development guides
-└── gradle/                   # Gradle wrapper and configuration
-```
-
-## Architecture & Key Patterns
-
-### MVVM Pattern
-VersaHUD follows **Model-View-ViewModel** architecture:
-- **View** (`MainActivity.kt`): Jetpack Compose UI layer that renders state
-- **ViewModel** (`VersahudViewModel.kt`): Manages `VersahudUiState` and handles user interactions; survives configuration changes (phone rotation)
-- **Model** (`ObdManager.kt`, `SettingsRepository.kt`): Hardware/storage abstraction layers
-
-### State Management
-- Uses **Kotlin Flow** (specifically `MutableStateFlow` + `StateFlow`)
-- All UI state flows through `VersahudUiState` data class
-- Updates are immutable copies: `_uiState.update { it.copy(field = newValue) }`
-- View observes via `collectAsStateWithLifecycle()` for lifecycle-aware collection
-
-### Core Logic Loop
-`VersahudViewModel.startCoreLogicLoop()` runs a continuous 1-second polling loop that:
-1. Queries OBD adapter for speed, RPM, fuel rate
-2. Calculates trip metrics (distance, fuel consumed)
-3. Detects car state transitions (on/off)
-4. Updates UI state reactively
-
-### Async Operations
-- Uses **Kotlin Coroutines** (`viewModelScope.launch`, `suspend` functions)
-- Heavy I/O (Bluetooth, DataStore) runs on `Dispatchers.IO`
-- No callbacks; everything flows through StateFlow
+- Individual PID failures produce nullable metric fields. Preserve a partial
+  metric snapshot instead of failing the entire polling cycle.
+- Repository command failures must retain the existing null/empty-response
+  handling. Do not replace partial data with fabricated defaults.
+- The ViewModel treats a connected link without fresh speed/RPM data as STALE
+  after 5000 ms. Preserve this distinction from OFFLINE and CONNECTED.
 
 ### Persistence
-- **DataStore** (androidx.datastore.preferences) replaces deprecated SharedPreferences
-- Non-blocking, asynchronous; returns `Flow<T>` instead of direct values
-- Used to store last connected device address for auto-reconnect
 
-## Key Conventions
+- Preferences DataStore uses the `settings` store and the
+  `last_device_address` key for the saved Bluetooth adapter. Preserve both when
+  changing auto-reconnect behaviour.
+- Room stores trip history through `RoomTripRepository`. `TripEntity` uses an
+  auto-generated integer ID, and entity/domain conversions preserve the
+  initialized state of loaded trips.
+- The Room database is currently version 1 with schema export disabled. Any
+  persisted-shape change must account for existing installations and update the
+  database version/migration strategy rather than silently changing columns.
+- Never persist an uninitialized trip, an empty trip with both distance and fuel
+  consumed at or below zero, or the same trip more than once. Link-loss
+  finalisation must set the end time and engine-off state before saving.
 
-### Bluetooth/OBD-II Protocol
-- Uses **SPP (Serial Port Profile)** UUID: `00001101-0000-1000-8000-00805F9B34FB`
-- OBD-II commands are AT commands (e.g., `ATZ` reset, `010D` speed, `010C` RPM, `015E` fuel rate)
-- Response parsing relies on hex string manipulation; responses end with `>` character
-- See `docs/obd_communication.md` for OBD command reference
+### OBD parsing
 
-### UI Patterns
-- **Screen rotation**: UI rotated 90° via `graphicsLayer(rotationZ = 90f)` to display in portrait mode on rotated device
-- **Navigation**: Uses `AppDestinations` enum with `NavigationSuiteScaffold` for adaptive nav (rail on tablet, bottom bar on phone)
-- **Screen brightness**: Controlled programmatically based on car state and UI destination
-- **Auto-dormant**: App enters low-power "DORMANT" screen after 2 minutes of car being off
+- `ObdParser` removes spaces, line endings, and the `>` prompt before parsing.
+  Positive responses use the supported `41xx` PID markers.
+- Preserve each PID's existing conversion formula and return `null` for absent,
+  malformed, or truncated payloads.
+- Add focused parser tests for normal responses, missing responses, and
+  truncated or malformed payloads when adding or changing a PID.
 
-### Dependency Injection
-- ViewModel dependencies (ObdManager, SettingsRepository, BluetoothAdapter) injected via constructor
-- View-level objects created in MainActivity's Compose scope and passed to ViewModel factory
+### Adding or changing features
 
-### Data Classes
-- Use immutable `data class` with `copy()` for state updates
-- Trip data (`TripData`): nullable fields for optional sensor data (some OBD adapters don't support all queries)
+- For a new OBD metric, update the repository/parser path, the relevant domain
+  model or use case, the ViewModel state mapping, and the appropriate Compose
+  screen. Add focused unit tests for parsing and calculations.
+- For a new setting, add the DataStore key and repository flow/setter, then
+  consume it through the ViewModel rather than reading DataStore from the UI.
+- For trip-state changes, update `CalculateTripStatsUseCase` and its tests first,
+  then update ViewModel persistence and UI handling.
+- When changing repository behaviour, inspect both the domain interface and its
+  data implementation, along with their tests.
 
-## Tech Stack
+## Testing conventions
 
-- **Language**: Kotlin (Java 11+)
-- **Min SDK**: 23 | **Target SDK**: 36 | **Compile SDK**: 37
-- **UI Framework**: Jetpack Compose + Material3
-- **Async**: Kotlin Coroutines
-- **State Management**: Flow/StateFlow
-- **Persistence**: DataStore Preferences
-- **Gradle**: 9.3.1+
-- **Testing**: JUnit, Espresso, Compose UI testing framework
+- Put deterministic parser, use-case, ViewModel, and repository tests in
+  `app/src/test`. Use the existing JUnit 5, MockK, Turbine, and coroutine-test
+  dependencies and follow the established fake/socket/Room test patterns.
+- Put device-dependent Compose and Android framework tests in
+  `app/src/androidTest`; run them with `connectedDebugAndroidTest`.
+- For repository changes, cover both successful data and lifecycle/error paths,
+  especially socket closure, polling cancellation, partial PID failures, and
+  stale data.
+- For trip changes, cover engine transitions, accumulation gaps, duplicate-save
+  prevention, and link-loss finalisation.
 
-## Documentation References
+## Project references
 
-For deeper context, see:
-- `docs/architecture.md` - MVVM & state flow patterns with Python developer analogies
-- `docs/obd_communication.md` - OBD-II command reference and Bluetooth protocol details
-- `docs/persistence.md` - DataStore usage patterns
-- `docs/ui_concepts.md` - Jetpack Compose patterns specific to this app
+- `ARCHITECTURE_README.md` — current component responsibilities and data flow.
+- `SPECS.md` — product behaviour and acceptance details; prefer implemented
+  behaviour when a specification conflicts with source code.
+- `docs/architecture.md` — broader architecture notes.
+- `docs/obd_communication.md` — OBD command and Bluetooth protocol details.
+- `docs/persistence.md` — DataStore and persistence guidance.
+- `docs/ui_concepts.md` — Compose UI patterns.
 
-## Common Tasks
-
-**Add a new OBD query:**
-1. Add suspend function in `ObdManager` (e.g., `suspend fun getEngineTemp()`)
-2. Add parse function to decode hex response
-3. Query in `VersahudViewModel.startCoreLogicLoop()`
-4. Add field to `VersahudUiState` and display in appropriate screen
-
-**Add a new settings preference:**
-1. Define `preferencesKey` in `SettingsRepository`
-2. Create `Flow<T>` property and `suspend` setter
-3. Inject SettingsRepository into ViewModel and read via `.first()`
-
-**Modify UI state transitions:**
-1. Edit relevant conditions in `startCoreLogicLoop()` or user action handlers
-2. Update `_uiState` via `.update { it.copy(...) }`
-3. Ensure screens listen to the changed state field via `collectAsStateWithLifecycle()`
-
-## Code Quality Checklist
-
-Before committing code, verify:
-
-- [ ] **Formatting**: Code matches `.editorconfig` rules (2-space indent, max 100 char lines)
-- [ ] **Naming**: Follow Google conventions (PascalCase for classes, camelCase for functions)
-- [ ] **Imports**: Organized and no wildcards or unused imports
-- [ ] **Null Safety**: Use `?` notation explicitly; avoid `!!` operator
-- [ ] **Coroutines**: All async work in `viewModelScope`, with explicit `Dispatchers`
-- [ ] **Resources**: No hardcoded strings; use localized resources
-- [ ] **Comments**: KDoc for public APIs; self-documenting code otherwise
-- [ ] **Performance**: No heavy I/O on main thread; no objects created in loops
-- [ ] **Tests**: Added/updated tests for new functionality
-- [ ] **Build**: `./gradlew build` passes without warnings
-
-### Pre-Commit Verification
-```bash
-# Before pushing, run:
-./gradlew clean build test        # Full build + unit tests
-./gradlew connectedAndroidTest    # Instrumented tests (if device available)
-```
+The configured Android SDK values are min SDK 26, target SDK 35, and compile SDK
+35. Java compilation uses Java 17. Dependency versions are managed in
+`gradle/libs.versions.toml`; do not hard-code a separate Gradle or plugin
+version in repository instructions.

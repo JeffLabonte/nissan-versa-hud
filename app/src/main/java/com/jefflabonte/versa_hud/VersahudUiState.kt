@@ -39,6 +39,7 @@ data class VersahudUiState(
     val obdProtocolLatencyMs: Long? = null,
     val connectedDeviceName: String? = null,
     val permissionsGranted: Boolean = false,
+    val bluetoothEnabled: Boolean = true,
     val pairedDevices: List<DeviceUi> = emptyList()
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE

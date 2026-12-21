@@ -67,4 +67,16 @@ class ObdParserTest {
         assertNull(ObdParser.parseSpeedValue("41 0D"))
         assertNull(ObdParser.parseRpmValue("41 0C 1A"))
     }
+
+    @Test
+    fun `parsers return null for invalid hexadecimal payload`() {
+        assertNull(ObdParser.parseSpeedValue("41 0D GG"))
+        assertNull(ObdParser.parseRpmValue("41 0C 1A ZZ"))
+    }
+
+    @Test
+    fun `parsers handle concatenated responses`() {
+        assertEquals(60, ObdParser.parseSpeedValue("NO DATA\r41 0D 3C\r"))
+        assertEquals(1726, ObdParser.parseRpmValue("41 0C 1A F8\r41 0D 3C"))
+    }
 }

@@ -11,6 +11,7 @@ import com.jefflabonte.versa_hud.domain.repository.ObdRepository
 import android.bluetooth.BluetoothDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -58,7 +59,7 @@ class BluetoothObdRepository @Inject constructor(
 
     override suspend fun connect(device: BluetoothDevice): Result<String> = withContext(ioDispatcher) {
         try {
-            Log.d(TAG, "connect() called for device: ${device.address}")
+            Log.d(TAG, "connect() called")
             close()
 
             val newSocket = socketFactory.create(device, sppUuid)
@@ -78,7 +79,7 @@ class BluetoothObdRepository @Inject constructor(
 
             Result.success(atzInfo)
         } catch (e: Exception) {
-            Log.e(TAG, "Connection failed: ${e.message}", e)
+            Log.e(TAG, "Connection failed")
             close()
             Result.failure(e)
         }
@@ -95,8 +96,12 @@ class BluetoothObdRepository @Inject constructor(
                     if (!isConnected()) break
                     delay(intervalMs)
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error in monitoring loop", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Log.e(TAG, "Error in monitoring loop")
+                _metricsFlow.value = null
+                repositoryScope.launch { close() }
             }
         }
     }
@@ -180,6 +185,7 @@ class BluetoothObdRepository @Inject constructor(
                     if (byte == -1) break
                     val c = byte.toChar()
                     if (c == '>') break
+                    if (response.length >= MAX_RESPONSE_LENGTH) return ""
                     response.append(c)
                 } else {
                     Thread.sleep(POLL_INTERVAL_MS)
@@ -198,7 +204,7 @@ class BluetoothObdRepository @Inject constructor(
             try {
                 socket?.close()
             } catch (e: IOException) {
-                Log.w(TAG, "Error closing socket: ${e.message}")
+                Log.w(TAG, "Error closing socket")
             } finally {
                 socket = null
                 atzInfo = "Disconnected"
@@ -210,5 +216,6 @@ class BluetoothObdRepository @Inject constructor(
     private companion object {
         const val READ_TIMEOUT_MS = 2000L
         const val POLL_INTERVAL_MS = 10L
+        const val MAX_RESPONSE_LENGTH = 4096
     }
 }

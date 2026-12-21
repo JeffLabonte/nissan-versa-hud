@@ -3,6 +3,7 @@ package com.jefflabonte.versa_hud.data.bluetooth
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -41,7 +42,11 @@ private class BluetoothObdSocket(private val socket: BluetoothSocket) : ObdSocke
     override val isConnected: Boolean get() = socket.isConnected
 
     override fun connect() {
-        socket.connect()
+        try {
+            socket.connect()
+        } catch (e: SecurityException) {
+            throw IOException("Bluetooth permission denied", e)
+        }
     }
 
     override fun close() {

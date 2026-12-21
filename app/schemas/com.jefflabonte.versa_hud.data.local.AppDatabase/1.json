@@ -1,0 +1,78 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "ea999ac92fe27097c2695f929cf1fc58",
+    "entities": [
+      {
+        "tableName": "trips",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `distanceKm` REAL NOT NULL, `fuelConsumedLiters` REAL NOT NULL, `coolantTempStartC` TEXT, `coolantTempCurrent` TEXT, `fuelLevelStart` REAL, `fuelLevelCurrent` REAL, `startTimeMillis` INTEGER, `endTimeMillis` INTEGER, `lastKnownTimestamp` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceKm",
+            "columnName": "distanceKm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fuelConsumedLiters",
+            "columnName": "fuelConsumedLiters",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coolantTempStartC",
+            "columnName": "coolantTempStartC",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "coolantTempCurrent",
+            "columnName": "coolantTempCurrent",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fuelLevelStart",
+            "columnName": "fuelLevelStart",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fuelLevelCurrent",
+            "columnName": "fuelLevelCurrent",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "startTimeMillis",
+            "columnName": "startTimeMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endTimeMillis",
+            "columnName": "endTimeMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastKnownTimestamp",
+            "columnName": "lastKnownTimestamp",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ea999ac92fe27097c2695f929cf1fc58')"
+    ]
+  }
+}

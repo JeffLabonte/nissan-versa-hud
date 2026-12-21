@@ -32,6 +32,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -39,6 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jefflabonte.versa_hud.ui.BluetoothScreen
 import com.jefflabonte.versa_hud.ui.InfoScreen
@@ -92,6 +96,7 @@ fun VersahudApp(
     viewModel: VersahudViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val adaptiveInfo = currentWindowAdaptiveInfo()
 
@@ -107,6 +112,16 @@ fun VersahudApp(
         if (!granted) {
             permissionLauncher.launch(requiredPermissions())
         }
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onPermissionsResult(context.hasRequiredPermissions())
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(uiState.currentDestination, uiState.showNav) {
@@ -176,7 +191,8 @@ fun VersahudApp(
                             onDeviceSelected = { viewModel.connectToDeviceUi(it) },
                             onCancel = { viewModel.cancelReconnect() },
                             status = uiState.atzInfo,
-                            isConnecting = uiState.isConnecting
+                            isConnecting = uiState.isConnecting,
+                            isBluetoothEnabled = uiState.bluetoothEnabled
                         )
                     } else {
                         PermissionPrompt(onGrant = {

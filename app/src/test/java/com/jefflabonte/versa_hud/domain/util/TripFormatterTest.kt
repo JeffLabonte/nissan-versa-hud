@@ -31,9 +31,30 @@ class TripFormatterTest {
     }
 
     @Test
+    fun `formatAvgSpeed uses trip end time when available`() {
+        val trip = TripData(
+            distanceKm = 100.0,
+            startTimeMillis = 0L,
+            lastKnownTimestamp = 1_800_000L,
+            endTimeMillis = 3_600_000L
+        )
+        assertEquals("100.0 km/h", TripFormatter.formatAvgSpeed(trip))
+    }
+
+    @Test
     fun `formatDrivingTime formats hours minutes seconds`() {
         // 1h 2m 3s = 3723000ms
         val trip = TripData(startTimeMillis = 0L, lastKnownTimestamp = 3_723_000L)
+        assertEquals("01:02:03", TripFormatter.formatDrivingTime(trip))
+    }
+
+    @Test
+    fun `formatDrivingTime uses trip end time when available`() {
+        val trip = TripData(
+            startTimeMillis = 0L,
+            lastKnownTimestamp = 1_800_000L,
+            endTimeMillis = 3_723_000L
+        )
         assertEquals("01:02:03", TripFormatter.formatDrivingTime(trip))
     }
 

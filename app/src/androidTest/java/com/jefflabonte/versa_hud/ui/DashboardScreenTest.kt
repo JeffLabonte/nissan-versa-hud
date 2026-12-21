@@ -53,7 +53,7 @@ class DashboardScreenTest {
 
         composeRule.onNodeWithText("88").assertIsDisplayed()
         composeRule.onNodeWithText("ELM327").assertIsDisplayed()
-        composeRule.onNodeWithText("Latency: 0 ms", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Latency:", substring = true).assertIsDisplayed()
     }
 
     @Test

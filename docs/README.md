@@ -1,110 +1,57 @@
-# VersaHUD - Project Documentation for Android Developers
+# VersaHUD project documentation
 
-Welcome to the **VersaHUD** project! This documentation helps you understand how kilometers are accumulated across car trips and how the navigation menu behaves throughout the app lifecycle.
+VersaHUD is an Android/Kotlin head-up display that connects to a paired
+Bluetooth OBD-II adapter and presents live vehicle metrics, trip summaries, and
+local trip history.
 
-## Project Overview
-VersaHUD is an Android Head-Up Display (HUD) that connects to OBD-II Bluetooth adapters to show real-time vehicle data like speed, RPM, and fuel consumption. It tracks total accumulated distance driven across multiple trips.
+## Current functionality
 
-### Key Features
-- **Real-time Speed Display**: Shows current speed in km/h with connection status
-- **Trip Tracking**: Automatically detects trip start/stop via car on/off state
-- **Accumulated Distance Counter**: Continuously accumulates total km across ALL trips - the counter PERSISTS after car shutdown/restart (not reset)
-- **Navigation Menu**: Always visible by default, can be toggled with swipe or button press
+- Paired Bluetooth-device selection and SPP connection
+- ELM327 adapter initialisation and periodic OBD polling
+- Dashboard speed/status/latency display
+- Trip start/stop detection from RPM
+- Distance and fuel-consumption accumulation with long-gap protection
+- Trip summary and Room-backed saved-trip history
+- Offline state and foreground-process reconnect after unexpected link loss
+- State-driven Compose navigation with dashboard navigation auto-hide
 
-## Project Structure
-- **`MainActivity.kt`**: UI layer using Jetpack Compose (Material 3 + Adaptive layouts)
-- **`VersahudViewModel.kt`**: Business logic - manages state including `accumulatedDistanceKm` field
-- **`ObdManager.kt`**: Low-level OBD-II Bluetooth communication driver
-- **`TripCalculator.kt`**: Helper functions for distance calculations
+The current model tracks one trip at a time. There is no lifetime
+`accumulatedDistanceKm` counter.
 
-## How the Km Counter Works (Important)
+## Architecture
 
-### Old Behavior (BROKEN):
-- Trip counter would reset to 0 when each trip ended
-- Navigation menu could disappear after car shutdown, making app unusable
+`MainActivity` hosts the Compose UI and runtime permission launcher.
+`VersahudViewModel` owns `VersahudUiState` and coordinates use cases,
+repositories, connection lifecycle, and trip persistence.
 
-### New Behavior (FIXED):
+The `domain` package contains models, repository interfaces, and use cases.
+The `data` package contains Bluetooth/OBD, DataStore, Room, and Android system
+implementations. Hilt wires the boundaries in `di`.
 
-#### 1. Accrued Distance Persists Across Shutdowns
-```kotlin
-// In VersahudUiState:
-val accumulatedDistanceKm: Double = 0.0  // NEVER RESETS between trips!
+See:
+
+- `ARCHITECTURE_README.md` for component responsibilities and invariants.
+- `docs/obd_communication.md` for transport, parsing, and PID behaviour.
+- `docs/persistence.md` for DataStore, Room, migrations, and backup policy.
+- `docs/ui_concepts.md` for Compose UI patterns.
+
+## Development commands
+
+```bash
+./gradlew build
+./gradlew test
+./gradlew lint
+./gradlew jacocoTestReport
+./gradlew connectedDebugAndroidTest
 ```
 
-#### 2. Trip Cycle Flow
-1. **Car ON (Dashboard)**: Displaying trip data, accumulating distance to `accumulatedDistanceKm`
-2. **Car OFF (Summary)**: Shows total accumulated km, preserves it for future use
-3. **Next Trip Start**: Continues from previous accumulated value - the counter continues!
+Run one JVM test with:
 
-#### 3. Navigation Menu Visibility
-```kotlin
-// In VersahudViewModel.kt:
-fun restoreNav() {  // Ensure nav is visible when switching from SUMMARY to DASHBOARD
-  _uiState.update { it.copy(showNav = true) }
-}
-
-fun hideNav() {
-  _uiState.update { it.copy(showNav = false) }
-}
+```bash
+./gradlew :app:testDebugUnitTest \
+  --tests 'com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCaseTest'
 ```
 
-The navigation menu remains visible by default and is restored properly after:
-- Car shutdown → Summary screen shown with nav visible
-- Car restart → Returns to DASHBOARD with nav still visible
-- Connection drops while driving → Shows summary with nav visible
-
-## Testing the Features
-
-### Unit Tests for Trip Accumulation
-```kotlin
-@Test
-fun accumulatedDistanceKm_persists_across_trips() {
-  // 1. First trip: car drives 10 km → accumulatedDistanceKm = 10.0
-  // 2. Car turns off → stays at 10.0 (preserved)
-  // 3. Second trip: additional 5 km driven → accumulatedDistanceKm = 15.0
-  // 4. Summary shown → shows "Total: 15.0 km"
-  // 5. Car restarts → continues from 15.0, not starting fresh!
-}
-
-@Test  
-fun navigationMenu_visible_after_trip_end() {
-  // After trip ends (car off) → showNav = true (menu visible)
-  // After car restarts → showNav remains true (not hidden)
-}
-```
-
-## Code Highlights
-
-### ViewModel State Structure
-```kotlin
-data class VersahudUiState(
-    val currentDestination: AppDestinations,
-    val accumulatedDistanceKm: Double = 0.0,  // PERSISTS!
-    val tripData: TripData,                     // Resets per trip display
-    val showNav: Boolean = true                  // Always starts visible
-)
-```
-
-### Core Logic Loop (trip accumulation)
-When car turns off during a trip:
-```kotlin
-if (!carNowOn && currentState.isCarOn) {
-  nextDestination = AppDestinations.SUMMARY
-  // Accumulate distance for future trips after shutdown
-  val currentAccumulated = currentState.accumulatedDistanceKm + nextTripData.distanceKm
-}
-```
-
-## Architecture Pattern
-
-### MVVM Implementation
-- **View** (`MainActivity.kt`): Observes ViewModel state via Compose
-- **ViewModel** (`VersahudViewModel.kt`): Manages `accumulatedDistanceKm` and `showNav` state
-- **Model** (`ObdManager.kt`): Provides sensor data (speed, RPM)
-
-## Getting Started with Development
-1. Build the app: `./gradlew assembleDebug`
-2. Install on device: `adb install app/build/outputs/apk/debug/app-debug.apk`
-3. Run tests: `./gradlew test`
-4. Debug mode uses Android Studio's built-in emulators or physical devices
-
+Instrumented tests require a connected emulator or device. Reconnect is scoped
+to the running application process; this project does not currently use a
+foreground service for background monitoring.

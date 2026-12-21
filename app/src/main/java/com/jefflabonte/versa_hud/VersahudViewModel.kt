@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.jefflabonte.versa_hud.di.IoDispatcher
 import javax.inject.Inject
 
@@ -52,6 +54,8 @@ class VersahudViewModel @Inject constructor(
 
     private var connectionJob: Job? = null
     private var reconnectJob: Job? = null
+    private val connectionMutex = Mutex()
+    private val tripSaveMutex = Mutex()
 
     /** True once the current trip has been persisted; prevents duplicate rows. */
     private var tripSaved = false
@@ -107,9 +111,19 @@ class VersahudViewModel @Inject constructor(
     fun refreshPairedDevices() {
         if (!_uiState.value.permissionsGranted) return
         viewModelScope.launch(ioDispatcher) {
-            val devices = bluetoothDeviceSource.pairedDevices()
-                .map { DeviceUi(address = it.address, name = bluetoothDeviceSource.displayName(it)) }
-            _uiState.update { it.copy(pairedDevices = devices) }
+            val bluetoothEnabled = bluetoothDeviceSource.isEnabled()
+            val devices = if (bluetoothEnabled) {
+                bluetoothDeviceSource.pairedDevices()
+                    .map { DeviceUi(address = it.address, name = bluetoothDeviceSource.displayName(it)) }
+            } else {
+                emptyList()
+            }
+            _uiState.update {
+                it.copy(
+                    bluetoothEnabled = bluetoothEnabled,
+                    pairedDevices = devices
+                )
+            }
         }
     }
 
@@ -118,7 +132,7 @@ class VersahudViewModel @Inject constructor(
     // region Connection
 
     fun connectToDevice(device: BluetoothDevice) {
-        Log.i(TAG, "Connecting to device: ${device.address}")
+        Log.i(TAG, "Connecting to device")
         reconnectJob?.cancel()
         reconnectJob = null
         connectionJob = viewModelScope.launch {
@@ -142,7 +156,9 @@ class VersahudViewModel @Inject constructor(
             )
         }
 
-        val result = manageConnectionUseCase.connect(device)
+        val result = connectionMutex.withLock {
+            manageConnectionUseCase.connect(device)
+        }
         if (result.isSuccess) {
             Log.i(TAG, "Connection successful")
             getObdMetricsUseCase.startMonitoring()
@@ -157,7 +173,7 @@ class VersahudViewModel @Inject constructor(
                 )
             }
         } else {
-            Log.e(TAG, "Connection failed: ${result.exceptionOrNull()?.message}")
+            Log.e(TAG, "Connection failed")
             _uiState.update { it.copy(
                 connectionStatus = ConnectionStatus.DISCONNECTED,
                 atzInfo = "Connection Failed",
@@ -195,8 +211,10 @@ class VersahudViewModel @Inject constructor(
             }
             while (isActive) {
                 val device = manageConnectionUseCase.getSavedDevice() ?: break
-                Log.d(TAG, "Auto-reconnect attempt: ${device.address}")
-                val result = manageConnectionUseCase.connect(device)
+                Log.d(TAG, "Auto-reconnect attempt")
+                val result = connectionMutex.withLock {
+                    manageConnectionUseCase.connect(device)
+                }
                 if (result.isSuccess) {
                     getObdMetricsUseCase.startMonitoring()
                     _uiState.update {
@@ -257,14 +275,16 @@ class VersahudViewModel @Inject constructor(
      * - the same trip cannot be saved twice (END transition + disconnect fallback).
      */
     fun saveTripSummary() {
-        val trip = _uiState.value.tripData
-        if (!trip.isInitialized || tripSaved) return
-        if (trip.distanceKm <= 0.0 && trip.fuelConsumedLiters <= 0.0) return
-
-        tripSaved = true
         viewModelScope.launch {
-            tripRepository.insertTrip(trip)
-            Log.i(TAG, "Trip summary saved: ${trip.distanceKm} km")
+            tripSaveMutex.withLock {
+                val trip = _uiState.value.tripData
+                if (!trip.isInitialized || tripSaved) return@withLock
+                if (trip.distanceKm <= 0.0 && trip.fuelConsumedLiters <= 0.0) return@withLock
+
+                tripRepository.insertTrip(trip)
+                tripSaved = true
+                Log.i(TAG, "Trip summary saved")
+            }
         }
     }
 
@@ -306,7 +326,7 @@ class VersahudViewModel @Inject constructor(
                 Log.i(TAG, "Trip started")
             }
             TripTransition.ENDED -> {
-                Log.i(TAG, "Trip ended: ${result.tripData.distanceKm} km")
+                Log.i(TAG, "Trip ended")
                 saveTripSummary()
             }
             null -> Unit

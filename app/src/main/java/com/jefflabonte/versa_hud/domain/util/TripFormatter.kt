@@ -6,7 +6,7 @@ import java.util.Locale
 object TripFormatter {
     fun formatAvgSpeed(trip: TripData): String {
         val start = trip.startTimeMillis
-        val end = trip.lastKnownTimestamp
+        val end = trip.endTimeMillis ?: trip.lastKnownTimestamp
 
         return if (trip.distanceKm > 0 && start != null && end != null) {
             val durationHours = (end - start).toDouble() / (1000.0 * 60.0 * 60.0)
@@ -23,7 +23,7 @@ object TripFormatter {
 
     fun formatDrivingTime(trip: TripData): String {
         val start = trip.startTimeMillis ?: return "00:00:00"
-        val end = trip.lastKnownTimestamp ?: System.currentTimeMillis()
+        val end = trip.endTimeMillis ?: trip.lastKnownTimestamp ?: System.currentTimeMillis()
 
         val durationMs = end - start
         val seconds = (durationMs / 1000) % 60

@@ -6,72 +6,49 @@ package com.jefflabonte.versa_hud.data.local
 object ObdParser {
 
     private fun cleanResponse(response: String): String {
-        return response.replace(" ", "").replace("\r", "").replace("\n", "").replace(">", "")
+        return response
+            .replace(Regex("[\\s>]"), "")
+            .uppercase()
     }
 
     fun parseSpeedValue(response: String): Int? {
-        val clean = cleanResponse(response)
-        return if (clean.contains("410D")) {
-            try {
-                val index = clean.indexOf("410D")
-                val value = clean.substring(index + 4, index + 6).toInt(16)
-                value
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+        return parsePayload(response, "410D", 1)?.first()?.toInt()
     }
 
     fun parseRpmValue(response: String): Int? {
-        val clean = cleanResponse(response)
-        return if (clean.contains("410C")) {
-            try {
-                val index = clean.indexOf("410C")
-                val a = clean.substring(index + 4, index + 6).toInt(16)
-                val b = clean.substring(index + 6, index + 8).toInt(16)
-                (a * 256 + b) / 4
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+        val payload = parsePayload(response, "410C", 2) ?: return null
+        return (payload[0] * 256 + payload[1]) / 4
     }
 
     fun parseFuelLevelValue(response: String): Float? {
-        val clean = cleanResponse(response)
-        return if (clean.contains("412F")) {
-            try {
-                val index = clean.indexOf("412F")
-                val a = clean.substring(index + 4, index + 6).toInt(16)
-                a * 100f / 255f
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+        val payload = parsePayload(response, "412F", 1) ?: return null
+        return payload.first() * 100f / 255f
     }
 
     fun parseCoolantTemperatureValue(response: String): Int? {
-        val clean = cleanResponse(response)
-        return if (clean.contains("4105")) {
-            try {
-                val index = clean.indexOf("4105")
-                clean.substring(index + 4, index + 6).toInt(16) - 40
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+        val payload = parsePayload(response, "4105", 1) ?: return null
+        return payload.first() - 40
     }
 
     fun parseFuelRateValue(response: String): Double? {
-        val clean = cleanResponse(response)
-        return if (clean.contains("415E")) {
-            try {
-                val index = clean.indexOf("415E")
-                val a = clean.substring(index + 4, index + 6).toInt(16)
-                val b = clean.substring(index + 6, index + 8).toInt(16)
-                (256.0 * a + b) / 20.0
-            } catch (e: Exception) {
-                null
-            }
-        } else null
+        val payload = parsePayload(response, "415E", 2) ?: return null
+        return (256.0 * payload[0] + payload[1]) / 20.0
     }
+
+    private fun parsePayload(response: String, marker: String, byteCount: Int): List<Int>? {
+        val clean = cleanResponse(response)
+        val markerIndex = clean.indexOf(marker)
+        if (markerIndex < 0) return null
+
+        val payloadStart = markerIndex + marker.length
+        val payloadEnd = payloadStart + byteCount * 2
+        if (payloadEnd > clean.length) return null
+
+        val payload = clean.substring(payloadStart, payloadEnd)
+        if (payload.any { it !in HEX_DIGITS }) return null
+
+        return payload.chunked(2).map { it.toInt(16) }
+    }
+
+    private const val HEX_DIGITS = "0123456789ABCDEF"
 }
