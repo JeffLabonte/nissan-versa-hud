@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.domain.model.TripData
@@ -54,14 +55,14 @@ fun SettingsScreen(
             .padding(16.dp)
     ) {
         Text(
-            text = "Saved Trips",
+            text = stringResource(com.jefflabonte.versa_hud.R.string.saved_trips),
             style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
             modifier = Modifier.padding(vertical = 16.dp)
         )
 
         if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text("No saved trips found", color = HudMuted)
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.saved_trips_empty), color = HudMuted)
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -86,7 +87,10 @@ private fun TripItem(trip: TripData, onDelete: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = formatDate(trip.lastKnownTimestamp),
+                text = formatDate(
+                    trip.lastKnownTimestamp,
+                    stringResource(com.jefflabonte.versa_hud.R.string.trip_unknown_date)
+                ),
                 style = MaterialTheme.typography.titleMedium.copy(
                     color = colors.onBackground,
                     fontWeight = FontWeight.Bold
@@ -100,14 +104,25 @@ private fun TripItem(trip: TripData, onDelete: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 TripStat(
-                    label = "Distance",
-                    value = String.format(Locale.US, "%.2f km", trip.distanceKm)
+                    label = stringResource(com.jefflabonte.versa_hud.R.string.trip_distance),
+                    value = String.format(
+                        Locale.US,
+                        stringResource(com.jefflabonte.versa_hud.R.string.trip_distance_value),
+                        trip.distanceKm
+                    )
                 )
                 TripStat(
-                    label = "Fuel",
-                    value = String.format(Locale.US, "%.2f L", trip.fuelConsumedLiters)
+                    label = stringResource(com.jefflabonte.versa_hud.R.string.trip_fuel),
+                    value = String.format(
+                        Locale.US,
+                        stringResource(com.jefflabonte.versa_hud.R.string.trip_fuel_value),
+                        trip.fuelConsumedLiters
+                    )
                 )
-                TripStat(label = "Coolant", value = trip.coolantTempCurrent ?: "--")
+                TripStat(
+                    label = stringResource(com.jefflabonte.versa_hud.R.string.trip_coolant),
+                    value = trip.coolantTempCurrent ?: "--"
+                )
             }
         }
 
@@ -119,17 +134,17 @@ private fun TripItem(trip: TripData, onDelete: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = "Delete trip",
+                contentDescription = stringResource(com.jefflabonte.versa_hud.R.string.trip_delete),
                 tint = HudMuted
             )
         }
     }
 }
 
-private fun formatDate(timestamp: Long?): String {
+private fun formatDate(timestamp: Long?, unknownDate: String): String {
     return timestamp?.let {
         SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(it))
-    } ?: "Unknown Date"
+    } ?: unknownDate
 }
 
 @Composable

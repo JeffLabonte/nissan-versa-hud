@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -60,14 +61,14 @@ fun BluetoothScreen(
             .padding(16.dp)
     ) {
         Text(
-            text = "Select OBD-II Device",
+            text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_select_device),
             style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
             modifier = Modifier.padding(vertical = 16.dp)
         )
 
         if (!isBluetoothEnabled) {
             Text(
-                text = "Bluetooth is turned off. Enable it to select an OBD-II device.",
+                text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_disabled),
                 color = colors.onBackground,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -75,7 +76,7 @@ fun BluetoothScreen(
             )
         } else if (pairedDevices.isEmpty()) {
             Text(
-                text = "No paired OBD-II devices found.",
+                text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_no_paired_devices),
                 color = colors.onBackground,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -118,7 +119,7 @@ fun BluetoothScreen(
                             containerColor = MaterialTheme.colorScheme.error
                         )
                     ) {
-                        Text("Stop Connection")
+                        Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_stop_connection))
                     }
                 }
             }
@@ -133,6 +134,11 @@ private fun DeviceRow(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val connectDescription = stringResource(
+        com.jefflabonte.versa_hud.R.string.bluetooth_connect_to_device,
+        device.displayName,
+        device.address
+    )
 
     Row(
         modifier = Modifier
@@ -141,7 +147,7 @@ private fun DeviceRow(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .semantics {
-                contentDescription = "Connect to ${device.displayName} at ${device.address}"
+                contentDescription = connectDescription
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

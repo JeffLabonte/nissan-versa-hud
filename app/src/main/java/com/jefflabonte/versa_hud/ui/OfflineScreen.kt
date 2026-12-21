@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
@@ -42,7 +43,7 @@ fun OfflineScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "CONNECTION LOST",
+                text = stringResource(com.jefflabonte.versa_hud.R.string.offline_connection_lost),
                 style = MaterialTheme.typography.headlineLarge.copy(
                     color = ConnectionRed,
                     fontWeight = FontWeight.Bold
@@ -50,7 +51,7 @@ fun OfflineScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Attempting to reconnect...",
+                text = stringResource(com.jefflabonte.versa_hud.R.string.offline_attempting_reconnect),
                 style = MaterialTheme.typography.bodyLarge.copy(color = colors.onBackground)
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -58,13 +59,13 @@ fun OfflineScreen(
                 onClick = onCancel,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Cancel")
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.cancel))
             }
             Spacer(modifier = Modifier.height(32.dp))
 
             deviceName?.let {
                 Text(
-                    text = "Device: $it",
+                    text = stringResource(com.jefflabonte.versa_hud.R.string.offline_device, it),
                     style = MaterialTheme.typography.bodyMedium.copy(color = ConnectionGray)
                 )
             }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,11 +57,14 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
     else String.format(Locale.US, "%.1fs", latencyMillis / 1000.0)
     val speedText = if (!isLive) "--" else context.speed?.toString() ?: "--"
     val statusText = when (context.connectionStatus) {
-        ConnectionStatus.DISCONNECTED -> "DISCONNECTED"
-        ConnectionStatus.CONNECTING -> "CONNECTING"
-        ConnectionStatus.STALE -> "STALE"
-        ConnectionStatus.OFFLINE -> "OFFLINE - RECONNECTING"
-        ConnectionStatus.CONNECTED -> context.connectedDeviceName ?: "CONNECTED"
+        ConnectionStatus.DISCONNECTED -> stringResource(com.jefflabonte.versa_hud.R.string.connection_disconnected)
+        ConnectionStatus.CONNECTING -> stringResource(com.jefflabonte.versa_hud.R.string.connection_connecting)
+        ConnectionStatus.STALE -> stringResource(com.jefflabonte.versa_hud.R.string.connection_stale)
+        ConnectionStatus.OFFLINE -> stringResource(
+            com.jefflabonte.versa_hud.R.string.connection_offline_reconnecting
+        )
+        ConnectionStatus.CONNECTED -> context.connectedDeviceName
+            ?: stringResource(com.jefflabonte.versa_hud.R.string.connection_connected)
     }
     val statusColor = when (context.connectionStatus) {
         ConnectionStatus.DISCONNECTED -> ConnectionRed
@@ -71,7 +75,11 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
 
     DashboardContent(
         speedText = speedText,
-        latencyText = if (isLive) "Latency: $latencyDisplay" else null,
+        latencyText = if (isLive) {
+            stringResource(com.jefflabonte.versa_hud.R.string.dashboard_latency, latencyDisplay)
+        } else {
+            null
+        },
         statusText = statusText,
         statusColor = statusColor,
         onToggleNav = onToggleNav
@@ -91,6 +99,13 @@ private fun DashboardContent(
     onToggleNav: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val navigationDescription = stringResource(
+        com.jefflabonte.versa_hud.R.string.dashboard_toggle_navigation
+    )
+    val speedDescription = stringResource(
+        com.jefflabonte.versa_hud.R.string.dashboard_current_speed,
+        speedText
+    )
 
     Box(
         modifier = Modifier
@@ -101,7 +116,9 @@ private fun DashboardContent(
                 indication = null,
                 onClick = onToggleNav
             )
-            .semantics { contentDescription = "Dashboard. Tap anywhere to toggle navigation menu." },
+            .semantics {
+                contentDescription = navigationDescription
+            },
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -111,11 +128,11 @@ private fun DashboardContent(
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground,
                 modifier = Modifier.semantics {
-                    contentDescription = "Current speed $speedText kilometers per hour"
+                    contentDescription = speedDescription
                 }
             )
             Text(
-                text = "km/h",
+                text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_speed_unit),
                 fontSize = 24.sp,
                 color = ConnectionGray
             )

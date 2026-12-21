@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -144,26 +145,26 @@ fun VersahudApp(
             item(
                 selected = uiState.currentDestination == AppDestinations.DASHBOARD,
                 onClick = { viewModel.setDestination(AppDestinations.DASHBOARD) },
-                icon = { Icon(Icons.Default.Dashboard, contentDescription = "Dashboard") },
-                label = { Text("Dashboard") }
+                icon = { Icon(Icons.Default.Dashboard, contentDescription = stringResource(R.string.nav_dashboard)) },
+                label = { Text(stringResource(R.string.nav_dashboard)) }
             )
             item(
                 selected = uiState.currentDestination == AppDestinations.CONNECT,
                 onClick = { viewModel.setDestination(AppDestinations.CONNECT) },
-                icon = { Icon(Icons.Default.Bluetooth, contentDescription = "Bluetooth") },
-                label = { Text("Bluetooth") }
+                icon = { Icon(Icons.Default.Bluetooth, contentDescription = stringResource(R.string.nav_bluetooth)) },
+                label = { Text(stringResource(R.string.nav_bluetooth)) }
             )
             item(
                 selected = uiState.currentDestination == AppDestinations.SUMMARY,
                 onClick = { viewModel.setDestination(AppDestinations.SUMMARY) },
-                icon = { Icon(Icons.Default.Info, contentDescription = "Info") },
-                label = { Text("Info") }
+                icon = { Icon(Icons.Default.Info, contentDescription = stringResource(R.string.nav_info)) },
+                label = { Text(stringResource(R.string.nav_info)) }
             )
             item(
                 selected = uiState.currentDestination == AppDestinations.SETTINGS,
                 onClick = { viewModel.setDestination(AppDestinations.SETTINGS) },
-                icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
-                label = { Text("Settings") }
+                icon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings)) },
+                label = { Text(stringResource(R.string.nav_settings)) }
             )
         }
     ) {
@@ -226,10 +227,10 @@ private fun PermissionPrompt(onGrant: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Bluetooth permissions required", color = colors.onBackground)
+        Text(stringResource(R.string.permission_required), color = colors.onBackground)
         Spacer(Modifier.height(8.dp))
         Button(onClick = onGrant) {
-            Text("Grant permissions")
+            Text(stringResource(R.string.grant_permissions))
         }
     }
 }
