@@ -9,6 +9,7 @@ import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.model.TripTransition
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
 import com.jefflabonte.versa_hud.domain.system.BluetoothDeviceSource
+import com.jefflabonte.versa_hud.domain.system.TimeProvider
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.ManageConnectionUseCase
@@ -32,6 +33,7 @@ class VersahudViewModel @Inject constructor(
     private val calculateTripStatsUseCase: CalculateTripStatsUseCase,
     private val tripRepository: TripRepository,
     private val bluetoothDeviceSource: BluetoothDeviceSource,
+    private val timeProvider: TimeProvider,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
@@ -68,7 +70,7 @@ class VersahudViewModel @Inject constructor(
     private fun startCoreLogicFlow() {
         Log.d(TAG, "Starting core logic flow")
         getObdMetricsUseCase().onEach { metrics ->
-            val now = System.currentTimeMillis()
+            val now = timeProvider.nowMillis()
             if (metrics != null) {
                 calculateState(metrics, now)
             } else {
@@ -152,7 +154,7 @@ class VersahudViewModel @Inject constructor(
             it.copy(
                 connectionStatus = ConnectionStatus.CONNECTING,
                 atzInfo = "Connecting to ${bluetoothDeviceSource.displayName(device) ?: device.address}...",
-                lastUpdateMillis = System.currentTimeMillis()
+                lastUpdateMillis = timeProvider.nowMillis()
             )
         }
 
@@ -169,7 +171,7 @@ class VersahudViewModel @Inject constructor(
                     currentDestination = AppDestinations.DASHBOARD,
                     atzInfo = manageConnectionUseCase.getAtzInfo(),
                     connectedDeviceName = bluetoothDeviceSource.displayName(device) ?: device.address,
-                    lastUpdateMillis = System.currentTimeMillis()
+                    lastUpdateMillis = timeProvider.nowMillis()
                 )
             }
         } else {
@@ -189,7 +191,7 @@ class VersahudViewModel @Inject constructor(
         reconnectJob?.cancel()
         reconnectJob = null
         // Canceling mid-trip finalizes the partial trip so totals are not lost.
-        finalizeTripOnLinkLoss(System.currentTimeMillis())
+        finalizeTripOnLinkLoss(timeProvider.nowMillis())
         viewModelScope.launch {
             manageConnectionUseCase.close()
         }
@@ -223,7 +225,7 @@ class VersahudViewModel @Inject constructor(
                             currentDestination = AppDestinations.DASHBOARD,
                             atzInfo = manageConnectionUseCase.getAtzInfo(),
                             connectedDeviceName = bluetoothDeviceSource.displayName(device) ?: device.address,
-                            lastUpdateMillis = System.currentTimeMillis()
+                            lastUpdateMillis = timeProvider.nowMillis()
                         )
                     }
                     return@launch

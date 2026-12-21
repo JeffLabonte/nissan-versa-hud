@@ -6,6 +6,7 @@ import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
 import com.jefflabonte.versa_hud.domain.system.BluetoothDeviceSource
+import com.jefflabonte.versa_hud.domain.system.TimeProvider
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.ManageConnectionUseCase
@@ -50,6 +51,8 @@ class VersahudViewModelTest {
     private lateinit var metricsFlow: MutableStateFlow<ObdMetrics?>
     private lateinit var viewModel: VersahudViewModel
     private val testDispatcher = StandardTestDispatcher()
+    private var testNowMillis = 0L
+    private val timeProvider = TimeProvider { testNowMillis }
 
     private val testDevice: BluetoothDevice = mockk {
         every { address } returns "AA:BB:CC:DD:EE:FF"
@@ -58,6 +61,7 @@ class VersahudViewModelTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        testNowMillis = System.currentTimeMillis()
         metricsFlow = MutableStateFlow(null)
         every { tripRepository.getAllTrips() } returns flowOf(emptyList())
         every { getObdMetricsUseCase() } returns metricsFlow
@@ -80,6 +84,7 @@ class VersahudViewModelTest {
         calculateTripStatsUseCase,
         tripRepository,
         bluetoothDeviceSource,
+        timeProvider,
         testDispatcher as CoroutineDispatcher
     )
 
@@ -172,9 +177,11 @@ class VersahudViewModelTest {
             advanceUntilIdle()
 
             // Drive for a bit: 1s at 3600 km/h = 1 km.
+            testNowMillis += 1000
             metricsFlow.value = ObdMetrics(rpm = 2000, speed = 3600, fuelRate = 10.0)
             advanceUntilIdle()
 
+            testNowMillis += 1000
             metricsFlow.value = ObdMetrics(rpm = 0, speed = 0)
             advanceUntilIdle()
 
