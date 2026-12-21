@@ -201,6 +201,7 @@ class VersahudViewModelTest {
             coEvery { manageConnectionUseCase.isConnected() } returns true
             metricsFlow.value = ObdMetrics(rpm = 1000, speed = 0, fuelLevel = 50f)
             advanceUntilIdle()
+            testNowMillis += 1000
             metricsFlow.value = ObdMetrics(rpm = 2000, speed = 3600, fuelRate = 10.0)
             advanceUntilIdle()
 
@@ -373,7 +374,7 @@ class VersahudViewModelTest {
         coEvery { manageConnectionUseCase.isConnected() } returns true
         metricsFlow.value = ObdMetrics(rpm = 1000, speed = 0)
         advanceUntilIdle()
-        advanceTimeBy(1000L)
+        testNowMillis += 1000
         metricsFlow.value = ObdMetrics(rpm = 2000, speed = 3600)
         advanceUntilIdle()
 
