@@ -21,9 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,8 +34,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.DeviceUi
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
-import com.jefflabonte.versa_hud.ui.theme.HudDivider
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 /**
  * Displays the list of paired OBD-II adapters for selection.
@@ -60,11 +60,17 @@ fun BluetoothScreen(
             .navigationBarsPadding()
             .padding(16.dp)
     ) {
-        Text(
-            text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_select_device),
-            style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
-            modifier = Modifier.padding(vertical = 16.dp)
-        )
+        Column(modifier = Modifier.padding(vertical = 20.dp)) {
+            Text(
+                text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_select_device),
+                style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground)
+            )
+            Text(
+                text = stringResource(com.jefflabonte.versa_hud.R.string.screen_connect_subtitle),
+                style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
 
         if (!isBluetoothEnabled) {
             Text(
@@ -85,12 +91,18 @@ fun BluetoothScreen(
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(pairedDevices, key = { it.address }) { device ->
-                    DeviceRow(
-                        device = device,
-                        enabled = !isConnecting,
-                        onClick = { onDeviceSelected(device) }
-                    )
-                    HorizontalDivider(modifier = Modifier.fillMaxWidth(), color = HudDivider)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        DeviceRow(
+                            device = device,
+                            enabled = !isConnecting,
+                            onClick = { onDeviceSelected(device) }
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }

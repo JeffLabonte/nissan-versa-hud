@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.Versahud" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#E53B3B</item>
+        <item name="android:navigationBarColor">#090B0F</item>
+        <item name="android:statusBarColor">#090B0F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">#090B0F</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nissan_versa_logo</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#090B0F</item>
+    </style>
+</resources>

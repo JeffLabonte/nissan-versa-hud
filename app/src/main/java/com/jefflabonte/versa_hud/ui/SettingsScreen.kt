@@ -19,8 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,8 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.domain.model.TripData
-import com.jefflabonte.versa_hud.ui.theme.HudDivider
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
+import androidx.compose.foundation.shape.RoundedCornerShape
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,6 +59,11 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
             modifier = Modifier.padding(vertical = 16.dp)
         )
+        Text(
+            text = stringResource(com.jefflabonte.versa_hud.R.string.screen_settings_subtitle),
+            style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
 
         if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -67,8 +72,14 @@ fun SettingsScreen(
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(savedTrips, key = { it.id }) { trip ->
-                    TripItem(trip = trip, onDelete = { onDeleteTrip(trip) })
-                    HorizontalDivider(color = HudDivider, modifier = Modifier.fillMaxWidth())
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        TripItem(trip = trip, onDelete = { onDeleteTrip(trip) })
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }

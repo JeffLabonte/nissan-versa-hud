@@ -9,10 +9,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.util.TripFormatter
@@ -43,27 +48,38 @@ fun InfoScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        InfoItem(label = "Trip Distance", value = tripDistance)
-        Spacer(modifier = Modifier.height(16.dp))
-        InfoItem(label = "Average Speed", value = avgSpeed)
-        Spacer(modifier = Modifier.height(16.dp))
-        InfoItem(label = "Driving Time", value = drivingTime)
-        Spacer(modifier = Modifier.height(16.dp))
-        InfoItem(label = "Fuel Consumed", value = fuelConsumed)
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        InfoItem(
-            label = "Fuel Level",
-            value = tripData.fuelLevelCurrent?.let { String.format(Locale.US, "%.1f %%", it) } ?: "--"
+        Text(
+            text = stringResource(com.jefflabonte.versa_hud.R.string.screen_summary_subtitle),
+            style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
+            modifier = Modifier.padding(bottom = 20.dp)
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        InfoItem(label = "Coolant Temperature", value = tripData.coolantTempCurrent ?: "--")
-        Spacer(modifier = Modifier.height(8.dp))
-        InfoItem(label = "Coolant Temp Start", value = tripData.coolantTempStartC ?: "--")
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        InfoItem(label = "ATZ Status", value = atzInfo)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                InfoItem(label = "Trip Distance", value = tripDistance)
+                Spacer(modifier = Modifier.height(16.dp))
+                InfoItem(label = "Average Speed", value = avgSpeed)
+                Spacer(modifier = Modifier.height(16.dp))
+                InfoItem(label = "Driving Time", value = drivingTime)
+                Spacer(modifier = Modifier.height(16.dp))
+                InfoItem(label = "Fuel Consumed", value = fuelConsumed)
+                Spacer(modifier = Modifier.height(24.dp))
+                InfoItem(
+                    label = "Fuel Level",
+                    value = tripData.fuelLevelCurrent?.let {
+                        String.format(Locale.US, "%.1f %%", it)
+                    } ?: "--"
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                InfoItem(label = "Coolant Temperature", value = tripData.coolantTempCurrent ?: "--")
+                Spacer(modifier = Modifier.height(8.dp))
+                InfoItem(label = "Coolant Temp Start", value = tripData.coolantTempStartC ?: "--")
+                Spacer(modifier = Modifier.height(24.dp))
+                InfoItem(label = "ATZ Status", value = atzInfo)
+            }
+        }
     }
 }
