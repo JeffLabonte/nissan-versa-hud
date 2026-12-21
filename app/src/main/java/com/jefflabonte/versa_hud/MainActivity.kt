@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jefflabonte.versa_hud.ui.BluetoothScreen
+import com.jefflabonte.versa_hud.ui.VersaBrandMark
 import com.jefflabonte.versa_hud.ui.InfoScreen
 import com.jefflabonte.versa_hud.ui.OfflineScreen
 import com.jefflabonte.versa_hud.ui.SettingsScreen
@@ -168,51 +170,67 @@ fun VersahudApp(
             )
         }
     ) {
-        when {
-            // OFFLINE overlay: unexpected mid-trip link loss with auto-reconnect.
-            uiState.connectionStatus == ConnectionStatus.OFFLINE -> OfflineScreen(
-                deviceName = uiState.connectedDeviceName,
-                onCancel = { viewModel.cancelReconnect() }
-            )
-            else -> when (uiState.currentDestination) {
-                AppDestinations.DASHBOARD -> DashboardScreen(
-                    context = DashboardContext(
-                        speed = uiState.currentSpeed,
-                        lastUpdateMillis = uiState.lastUpdateMillis,
-                        obdProtocolLatencyMs = uiState.obdProtocolLatencyMs,
-                        connectionStatus = uiState.connectionStatus,
-                        connectedDeviceName = uiState.connectedDeviceName,
-                        tripData = uiState.tripData
-                    ),
-                    onToggleNav = { viewModel.toggleNav() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            when {
+                // OFFLINE overlay: unexpected mid-trip link loss with auto-reconnect.
+                uiState.connectionStatus == ConnectionStatus.OFFLINE -> OfflineScreen(
+                    deviceName = uiState.connectedDeviceName,
+                    onCancel = { viewModel.cancelReconnect() }
                 )
-                AppDestinations.CONNECT -> {
-                    if (uiState.permissionsGranted) {
-                        BluetoothScreen(
-                            pairedDevices = uiState.pairedDevices,
-                            onDeviceSelected = { viewModel.connectToDeviceUi(it) },
-                            onCancel = { viewModel.cancelReconnect() },
-                            status = uiState.atzInfo,
-                            isConnecting = uiState.isConnecting,
-                            isBluetoothEnabled = uiState.bluetoothEnabled
+                else -> when (uiState.currentDestination) {
+                    AppDestinations.DASHBOARD -> DashboardScreen(
+                        context = DashboardContext(
+                            speed = uiState.currentSpeed,
+                            lastUpdateMillis = uiState.lastUpdateMillis,
+                            obdProtocolLatencyMs = uiState.obdProtocolLatencyMs,
+                            connectionStatus = uiState.connectionStatus,
+                            connectedDeviceName = uiState.connectedDeviceName,
+                            tripData = uiState.tripData
+                        ),
+                        onToggleNav = { viewModel.toggleNav() }
+                    )
+                    AppDestinations.CONNECT -> {
+                        if (uiState.permissionsGranted) {
+                            BluetoothScreen(
+                                pairedDevices = uiState.pairedDevices,
+                                onDeviceSelected = { viewModel.connectToDeviceUi(it) },
+                                onCancel = { viewModel.cancelReconnect() },
+                                status = uiState.atzInfo,
+                                isConnecting = uiState.isConnecting,
+                                isBluetoothEnabled = uiState.bluetoothEnabled
+                            )
+                        } else {
+                            PermissionPrompt(onGrant = {
+                                permissionLauncher.launch(requiredPermissions())
+                            })
+                        }
+                    }
+                    AppDestinations.SUMMARY -> InfoScreen(
+                        tripData = uiState.tripData,
+                        atzInfo = uiState.atzInfo
+                    )
+                    AppDestinations.SETTINGS -> {
+                        val savedTrips by viewModel.savedTrips.collectAsStateWithLifecycle()
+                        SettingsScreen(
+                            savedTrips = savedTrips,
+                            onDeleteTrip = { viewModel.deleteTrip(it) }
                         )
-                    } else {
-                        PermissionPrompt(onGrant = {
-                            permissionLauncher.launch(requiredPermissions())
-                        })
                     }
                 }
-                AppDestinations.SUMMARY -> InfoScreen(
-                    tripData = uiState.tripData,
-                    atzInfo = uiState.atzInfo
+            }
+            if (uiState.currentDestination != AppDestinations.DASHBOARD &&
+                uiState.connectionStatus != ConnectionStatus.OFFLINE
+            ) {
+                VersaBrandMark(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 16.dp),
+                    compact = true
                 )
-                AppDestinations.SETTINGS -> {
-                    val savedTrips by viewModel.savedTrips.collectAsStateWithLifecycle()
-                    SettingsScreen(
-                        savedTrips = savedTrips,
-                        onDeleteTrip = { viewModel.deleteTrip(it) }
-                    )
-                }
             }
         }
     }
