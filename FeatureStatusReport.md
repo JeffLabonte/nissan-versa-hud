@@ -1,4 +1,4 @@
-# Versahud Feature Status Report
+# Open Car HUD Feature Status Report
 
 Status after the full audit/refactor/test cycle. Build: green
 (`./gradlew test` — 62 unit tests passing; `./gradlew :app:assembleDebug` OK).

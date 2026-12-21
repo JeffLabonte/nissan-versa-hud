@@ -20,7 +20,7 @@ fun SpeedScreen(speed: Int?) {
 ```
 
 ## State & Recomposition
-The magic happens when the UI "observes" state. In VersaHUD, we use `collectAsStateWithLifecycle()` to bridge our data flows into the UI.
+The magic happens when the UI "observes" state. In Open Car HUD, we use `collectAsStateWithLifecycle()` to bridge our data flows into the UI.
 
 ```kotlin
 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -34,14 +34,14 @@ SpeedScreen(uiState.currentSpeed)
 - **Modifiers**: These are used to style or position elements. They are chained together.
   - `Modifier.fillMaxSize()`: Like `width: 100%; height: 100%`.
   - `Modifier.padding(16.dp)`: Adds spacing.
-  - `Modifier.graphicsLayer(rotationZ = 90f)`: Used in VersaHUD to rotate the UI for landscape/HUD reflection use.
+  - `Modifier.graphicsLayer(rotationZ = 90f)`: Used in Open Car HUD to rotate the UI for landscape/HUD reflection use.
 
 ## Side Effects (`LaunchedEffect`)
 Sometimes you need to do something that *isn't* just drawing UI, like starting a timer or changing the system brightness.
 - **Python equivalent**: A `threading.Timer` or an event loop callback.
 - **Compose**: `LaunchedEffect` runs code in a coroutine scoped to the UI's lifecycle. It restarts if its "keys" (the variables passed to it) change.
 
-In VersaHUD, we use this to:
+In Open Car HUD, we use this to:
 1.  Automatically hide the navigation bar after 5 seconds of inactivity.
 2.  Dim the screen when the car is off (Dormant mode).
 3.  Transition to the Summary screen when the car stops.

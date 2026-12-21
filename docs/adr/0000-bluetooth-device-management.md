@@ -3,7 +3,7 @@
 Bluetooth Device Management – UI & Persistence
 
 ## Context
-The Versahud Android app currently lacks a dedicated interface for managing paired Bluetooth devices. Users need to know when a device was last connected, the status of its data collection, and must manually forget or reconnect devices.
+The Open Car HUD Android app currently lacks a dedicated interface for managing paired Bluetooth devices. Users need to know when a device was last connected, the status of its data collection, and must manually forget or reconnect devices.
 
 ## Decision
 Implement a lightweight persistence layer using **SharedPreferences** (JSON stored as a string) to keep a list of known devices with their address, name, last connection timestamp, and last status. The UI will be added under `BluetoothDevicesScreen.kt` and integrated via the existing navigation graph.

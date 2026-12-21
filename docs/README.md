@@ -1,6 +1,6 @@
-# VersaHUD project documentation
+# Open Car HUD project documentation
 
-VersaHUD is an Android/Kotlin head-up display that connects to a paired
+Open Car HUD is an Android/Kotlin head-up display that connects to a paired
 Bluetooth OBD-II adapter and presents live vehicle metrics, trip summaries, and
 local trip history.
 

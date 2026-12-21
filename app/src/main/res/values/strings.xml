@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Open Car HUD</string>
-    <string name="startup_credit">Made with &lt;3 from Canada</string>
+    <string name="startup_credit">Made with &#x2764;&#xFE0F; from Canada</string>
     <string name="dashboard_trip_summary">TRIP SUMMARY</string>
     <string name="dashboard_connection">CONNECTION</string>
     <string name="nav_dashboard">Dashboard</string>

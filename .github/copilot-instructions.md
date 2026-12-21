@@ -1,6 +1,6 @@
-# VersaHUD Copilot Instructions
+# Open Car HUD Copilot Instructions
 
-VersaHUD is a single-module Android application written in Kotlin. It connects to
+Open Car HUD is a single-module Android application written in Kotlin. It connects to
 OBD-II adapters over Bluetooth SPP and displays live vehicle metrics and trip
 information using Jetpack Compose.
 

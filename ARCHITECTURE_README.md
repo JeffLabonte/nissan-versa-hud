@@ -1,4 +1,4 @@
-# Versahud Architecture
+# Open Car HUD Architecture
 
 OBD-II HUD app for in-vehicle real-time telemetry over a Bluetooth ELM327 adapter.
 Single-module app with strict package-per-layer Clean Architecture and MVVM.

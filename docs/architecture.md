@@ -1,6 +1,6 @@
-# VersaHUD - Android Architecture Documentation
+# Open Car HUD - Android Architecture Documentation
 
-This document explains how VersaHUD manages state, handles trips, and preserves accumulated distance data across car shutdowns and restarts.
+This document explains how Open Car HUD manages state, handles trips, and preserves accumulated distance data across car shutdowns and restarts.
 
 ## MVVM Architecture Overview
 

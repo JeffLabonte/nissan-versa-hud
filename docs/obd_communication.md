@@ -1,6 +1,6 @@
 # OBD-II and Bluetooth communication
 
-VersaHUD communicates with an ELM327-compatible OBD-II adapter over Bluetooth
+Open Car HUD communicates with an ELM327-compatible OBD-II adapter over Bluetooth
 Classic RFCOMM using the Serial Port Profile (SPP).
 
 ## Transport

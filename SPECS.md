@@ -1,7 +1,7 @@
-# 📜 Versahud Project Specification
+# 📜 Open Car HUD Project Specification
 
 ## 📌 Project Overview
-Versahud is a production-grade Android application that displays real-time vehicle telemetry via a Bluetooth OBD-II (ELM327) adapter. It is designed for hands-free operation while driving, featuring automatic trip detection and detailed session summaries.
+Open Car HUD is a production-grade Android application that displays real-time vehicle telemetry via a Bluetooth OBD-II (ELM327) adapter. It is designed for hands-free operation while driving, featuring automatic trip detection and detailed session summaries.
 
 ---
 

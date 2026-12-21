@@ -1,6 +1,6 @@
 # Data persistence
 
-VersaHUD has two persistence boundaries:
+Open Car HUD has two persistence boundaries:
 
 - Preferences DataStore stores the last successfully connected adapter address.
 - Room stores completed trip history.
