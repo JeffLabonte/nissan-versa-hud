@@ -65,11 +65,6 @@ fun BluetoothScreen(
                 text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_select_device),
                 style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground)
             )
-            Text(
-                text = stringResource(com.jefflabonte.versa_hud.R.string.screen_connect_subtitle),
-                style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
-                modifier = Modifier.padding(top = 6.dp)
-            )
         }
 
         if (!isBluetoothEnabled) {

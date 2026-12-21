@@ -17,11 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.util.TripFormatter
-import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import java.util.Locale
 
 /**
@@ -48,11 +46,6 @@ fun InfoScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = stringResource(com.jefflabonte.versa_hud.R.string.screen_summary_subtitle),
-            style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
-            modifier = Modifier.padding(bottom = 20.dp)
-        )
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface,

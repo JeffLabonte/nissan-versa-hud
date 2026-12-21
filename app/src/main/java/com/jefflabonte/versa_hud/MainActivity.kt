@@ -36,6 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,7 +50,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jefflabonte.versa_hud.ui.BluetoothScreen
-import com.jefflabonte.versa_hud.ui.VersaBrandMark
 import com.jefflabonte.versa_hud.ui.InfoScreen
 import com.jefflabonte.versa_hud.ui.OfflineScreen
 import com.jefflabonte.versa_hud.ui.SettingsScreen
@@ -102,6 +104,12 @@ fun VersahudApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val adaptiveInfo = currentWindowAdaptiveInfo()
+    var showStartupSplash by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(1200)
+        showStartupSplash = false
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -141,41 +149,62 @@ fun VersahudApp(
         NavigationSuiteType.None
     }
 
-    NavigationSuiteScaffold(
-        layoutType = navSuiteType,
-        navigationSuiteItems = {
-            item(
-                selected = uiState.currentDestination == AppDestinations.DASHBOARD,
-                onClick = { viewModel.setDestination(AppDestinations.DASHBOARD) },
-                icon = { Icon(Icons.Default.Dashboard, contentDescription = stringResource(R.string.nav_dashboard)) },
-                label = { Text(stringResource(R.string.nav_dashboard)) }
-            )
-            item(
-                selected = uiState.currentDestination == AppDestinations.CONNECT,
-                onClick = { viewModel.setDestination(AppDestinations.CONNECT) },
-                icon = { Icon(Icons.Default.Bluetooth, contentDescription = stringResource(R.string.nav_bluetooth)) },
-                label = { Text(stringResource(R.string.nav_bluetooth)) }
-            )
-            item(
-                selected = uiState.currentDestination == AppDestinations.SUMMARY,
-                onClick = { viewModel.setDestination(AppDestinations.SUMMARY) },
-                icon = { Icon(Icons.Default.Info, contentDescription = stringResource(R.string.nav_info)) },
-                label = { Text(stringResource(R.string.nav_info)) }
-            )
-            item(
-                selected = uiState.currentDestination == AppDestinations.SETTINGS,
-                onClick = { viewModel.setDestination(AppDestinations.SETTINGS) },
-                icon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings)) },
-                label = { Text(stringResource(R.string.nav_settings)) }
-            )
-        }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavigationSuiteScaffold(
+            layoutType = navSuiteType,
+            navigationSuiteItems = {
+                item(
+                    selected = uiState.currentDestination == AppDestinations.DASHBOARD,
+                    onClick = { viewModel.setDestination(AppDestinations.DASHBOARD) },
+                    icon = {
+                        Icon(
+                            Icons.Default.Dashboard,
+                            contentDescription = stringResource(R.string.nav_dashboard)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.nav_dashboard)) }
+                )
+                item(
+                    selected = uiState.currentDestination == AppDestinations.CONNECT,
+                    onClick = { viewModel.setDestination(AppDestinations.CONNECT) },
+                    icon = {
+                        Icon(
+                            Icons.Default.Bluetooth,
+                            contentDescription = stringResource(R.string.nav_bluetooth)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.nav_bluetooth)) }
+                )
+                item(
+                    selected = uiState.currentDestination == AppDestinations.SUMMARY,
+                    onClick = { viewModel.setDestination(AppDestinations.SUMMARY) },
+                    icon = {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = stringResource(R.string.nav_info)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.nav_info)) }
+                )
+                item(
+                    selected = uiState.currentDestination == AppDestinations.SETTINGS,
+                    onClick = { viewModel.setDestination(AppDestinations.SETTINGS) },
+                    icon = {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.nav_settings)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.nav_settings)) }
+                )
+            }
         ) {
-            when {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                when {
                 // OFFLINE overlay: unexpected mid-trip link loss with auto-reconnect.
                 uiState.connectionStatus == ConnectionStatus.OFFLINE -> OfflineScreen(
                     deviceName = uiState.connectedDeviceName,
@@ -222,17 +251,27 @@ fun VersahudApp(
                     }
                 }
             }
-            if (uiState.currentDestination != AppDestinations.DASHBOARD &&
-                uiState.connectionStatus != ConnectionStatus.OFFLINE
-            ) {
-                VersaBrandMark(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 16.dp),
-                    compact = true
-                )
             }
         }
+        if (showStartupSplash) {
+            StartupSplash()
+        }
+    }
+}
+
+@Composable
+private fun StartupSplash() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(R.string.startup_credit),
+            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.titleMedium
+        )
     }
 }
 

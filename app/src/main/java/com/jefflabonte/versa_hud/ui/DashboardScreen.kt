@@ -147,20 +147,6 @@ private fun DashboardContent(
             },
         contentAlignment = Alignment.Center
     ) {
-        VersaBrandMark(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(20.dp),
-            compact = true
-        )
-        Text(
-            text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_subtitle),
-            color = HudMuted,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 26.dp, end = 20.dp)
-        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = speedText,

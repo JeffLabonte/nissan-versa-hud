@@ -6,7 +6,7 @@
         <item name="android:statusBarColor">#090B0F</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSplashScreenBackground">#090B0F</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_nissan_versa_logo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@null</item>
         <item name="android:windowSplashScreenIconBackgroundColor">#090B0F</item>
     </style>
 </resources>

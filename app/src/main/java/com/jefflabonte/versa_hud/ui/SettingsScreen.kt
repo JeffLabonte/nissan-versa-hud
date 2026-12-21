@@ -59,11 +59,6 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
             modifier = Modifier.padding(vertical = 16.dp)
         )
-        Text(
-            text = stringResource(com.jefflabonte.versa_hud.R.string.screen_settings_subtitle),
-            style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
 
         if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {

@@ -1,14 +1,8 @@
 <resources>
-    <string name="app_name">VersaHUD</string>
-    <string name="brand_nissan">NISSAN</string>
-    <string name="brand_versa">Versa</string>
-    <string name="brand_description">Nissan Versa branding</string>
-    <string name="dashboard_subtitle">DRIVE WITH CLARITY</string>
+    <string name="app_name">Open Car HUD</string>
+    <string name="startup_credit">Made with &lt;3 from Canada</string>
     <string name="dashboard_trip_summary">TRIP SUMMARY</string>
     <string name="dashboard_connection">CONNECTION</string>
-    <string name="screen_connect_subtitle">Pair an OBD-II adapter to begin monitoring</string>
-    <string name="screen_summary_subtitle">Your current trip at a glance</string>
-    <string name="screen_settings_subtitle">Review and manage saved trips</string>
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_bluetooth">Bluetooth</string>
     <string name="nav_info">Info</string>
