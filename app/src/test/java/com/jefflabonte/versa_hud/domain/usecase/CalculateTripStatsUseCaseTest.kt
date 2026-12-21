@@ -31,6 +31,7 @@ class CalculateTripStatsUseCaseTest {
         assertTrue(result.tripData.isInitialized)
         assertEquals(now, result.tripData.startTimeMillis)
         assertEquals(50f, result.tripData.fuelLevelStart)
+        assertEquals(50f, result.tripData.fuelLevelCurrent)
     }
 
     @Test
@@ -129,6 +130,27 @@ class CalculateTripStatsUseCaseTest {
 
         assertNull(result.transition)
         assertEquals(2.0, result.tripData.fuelConsumedLiters, 0.001)
+    }
+
+    @Test
+    fun `updates current fuel level while engine is running`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            fuelLevelStart = 80f,
+            fuelLevelCurrent = 80f,
+            startTimeMillis = 1000L,
+            lastKnownTimestamp = 2000L
+        )
+
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, speed = 10, fuelLevel = 72f),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true
+        )
+
+        assertEquals(72f, result.tripData.fuelLevelCurrent)
     }
 
     @Test

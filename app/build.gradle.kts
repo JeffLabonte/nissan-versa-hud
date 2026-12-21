@@ -25,6 +25,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            enableUnitTestCoverage = true
+            enableAndroidTestCoverage = true
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -126,7 +130,16 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         // DI/code-generation artifacts, not production logic
         "**/Hilt_*", "**/*_Factory*", "**/*_HiltModules*", "**/*_MembersInjector*",
         "**/di/**", "**/dagger/**", "**/hilt_aggregated_deps/**",
-        "**/*_Impl*", "**/*_Database_Impl*"
+        "**/*_Impl*", "**/*_Database_Impl*",
+        // JVM JaCoCo does not execute Android framework and Compose UI code.
+        // Those sources are covered by connected Android tests separately.
+        "**/ui/**",
+        "**/MainActivity*",
+        "**/VersahudApplication*",
+        "**/data/bluetooth/**",
+        "**/data/system/**",
+        "**/data/local/AppDatabase*",
+        "**/data/repository/DataStoreSettingsRepository*"
     )
 
     val classDirs = listOf(
@@ -142,4 +155,46 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     executionData.setFrom(
         files("${project.layout.buildDirectory.get()}/jacoco/testDebugUnitTest.exec")
     )
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn("testDebugUnitTest")
+
+    val fileFilter = listOf(
+        "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+        "**/Hilt_*", "**/*_Factory*", "**/*_HiltModules*", "**/*_MembersInjector*",
+        "**/di/**", "**/dagger/**", "**/hilt_aggregated_deps/**",
+        "**/*_Impl*", "**/*_Database_Impl*",
+        "**/ui/**",
+        "**/MainActivity*",
+        "**/VersahudApplication*",
+        "**/data/bluetooth/**",
+        "**/data/system/**",
+        "**/data/local/AppDatabase*",
+        "**/data/repository/DataStoreSettingsRepository*"
+    )
+
+    val classDirs = listOf(
+        "${project.layout.buildDirectory.get()}/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes",
+        "${project.layout.buildDirectory.get()}/intermediates/javac/debug",
+        "${project.layout.buildDirectory.get()}/tmp/kotlin-classes/debug"
+    ).map { dir ->
+        fileTree(dir) { setExcludes(fileFilter) }
+    }
+
+    classDirectories.setFrom(files(classDirs))
+    sourceDirectories.setFrom(files(listOf("src/main/java", "src/main/kotlin")))
+    executionData.setFrom(
+        files("${project.layout.buildDirectory.get()}/jacoco/testDebugUnitTest.exec")
+    )
+    violationRules {
+        rule {
+            element = "BUNDLE"
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.90".toBigDecimal()
+            }
+        }
+    }
 }

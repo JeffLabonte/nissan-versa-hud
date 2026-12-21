@@ -181,7 +181,8 @@ fun VersahudApp(
                         lastUpdateMillis = uiState.lastUpdateMillis,
                         obdProtocolLatencyMs = uiState.obdProtocolLatencyMs,
                         connectionStatus = uiState.connectionStatus,
-                        connectedDeviceName = uiState.connectedDeviceName
+                        connectedDeviceName = uiState.connectedDeviceName,
+                        tripData = uiState.tripData
                     ),
                     onToggleNav = { viewModel.toggleNav() }
                 )

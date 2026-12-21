@@ -267,6 +267,41 @@ class VersahudViewModelTest {
     }
 
     @Test
+    fun `repeated link-loss notifications finalise and save the trip only once`() =
+        runTest(testDispatcher) {
+            coEvery { manageConnectionUseCase.isConnected() } returns true
+            metricsFlow.value = ObdMetrics(rpm = 1500, speed = 20, fuelLevel = 60f)
+            advanceUntilIdle()
+            testNowMillis += 1000L
+            metricsFlow.value = ObdMetrics(
+                rpm = 1500,
+                speed = 20,
+                fuelLevel = 59f,
+                fuelRate = 10.0
+            )
+            advanceUntilIdle()
+
+            coEvery { manageConnectionUseCase.isConnected() } returns false
+            metricsFlow.value = ObdMetrics(communicationDelayMs = 1L)
+            advanceUntilIdle()
+            metricsFlow.value = ObdMetrics(communicationDelayMs = 2L)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { tripRepository.insertTrip(any()) }
+        }
+
+    @Test
+    fun `connected link with empty metrics is reported as stale`() = runTest(testDispatcher) {
+        coEvery { manageConnectionUseCase.isConnected() } returns true
+        metricsFlow.value = ObdMetrics(speed = null, rpm = null, communicationDelayMs = 9L)
+        advanceUntilIdle()
+
+        viewModel.uiState.test {
+            assertEquals(ConnectionStatus.STALE, awaitItem().connectionStatus)
+        }
+    }
+
+    @Test
     fun `startup auto reconnect connects to saved device when permissions granted`() =
         runTest(testDispatcher) {
             coEvery { manageConnectionUseCase.getSavedDevice() } returns testDevice

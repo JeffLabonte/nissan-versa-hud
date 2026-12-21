@@ -40,6 +40,7 @@ class CalculateTripStatsUseCase @Inject constructor() {
                 TripData(
                     isInitialized = true,
                     fuelLevelStart = metrics.fuelLevel,
+                    fuelLevelCurrent = metrics.fuelLevel,
                     startTimeMillis = now,
                     lastKnownTimestamp = now,
                     coolantTempStartC = currentCoolantStr,
@@ -62,11 +63,13 @@ class CalculateTripStatsUseCase @Inject constructor() {
                     currentState.copy(
                         distanceKm = currentState.distanceKm + distance,
                         fuelConsumedLiters = currentState.fuelConsumedLiters + fuel,
+                        fuelLevelCurrent = metrics.fuelLevel ?: currentState.fuelLevelCurrent,
                         lastKnownTimestamp = now,
                         coolantTempCurrent = currentCoolantStr
                     ) to null
                 } else {
                     currentState.copy(
+                        fuelLevelCurrent = metrics.fuelLevel ?: currentState.fuelLevelCurrent,
                         lastKnownTimestamp = now,
                         coolantTempCurrent = currentCoolantStr
                     ) to null

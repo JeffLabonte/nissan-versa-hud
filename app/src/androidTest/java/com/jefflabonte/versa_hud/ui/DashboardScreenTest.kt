@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.ConnectionStatus
 import com.jefflabonte.versa_hud.DashboardContext
+import com.jefflabonte.versa_hud.domain.model.TripData
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +24,8 @@ class DashboardScreenTest {
         lastUpdateMillis = System.currentTimeMillis(),
         obdProtocolLatencyMs = null,
         connectionStatus = ConnectionStatus.DISCONNECTED,
-        connectedDeviceName = null
+        connectedDeviceName = null,
+        tripData = TripData()
     )
 
     private val connectedContext = DashboardContext(
@@ -31,7 +33,14 @@ class DashboardScreenTest {
         lastUpdateMillis = System.currentTimeMillis(),
         obdProtocolLatencyMs = 35L,
         connectionStatus = ConnectionStatus.CONNECTED,
-        connectedDeviceName = "ELM327"
+        connectedDeviceName = "ELM327",
+        tripData = TripData(
+            isInitialized = true,
+            distanceKm = 12.34,
+            fuelConsumedLiters = 1.23,
+            fuelLevelCurrent = 67f,
+            startTimeMillis = System.currentTimeMillis() - 3_661_000L
+        )
     )
 
     @Test
@@ -54,6 +63,10 @@ class DashboardScreenTest {
         composeRule.onNodeWithText("88").assertIsDisplayed()
         composeRule.onNodeWithText("ELM327").assertIsDisplayed()
         composeRule.onNodeWithText("Latency:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Distance:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Average:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel used:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel level:", substring = true).assertIsDisplayed()
     }
 
     @Test

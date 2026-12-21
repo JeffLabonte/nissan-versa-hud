@@ -54,5 +54,6 @@ data class DashboardContext(
     val lastUpdateMillis: Long,
     val obdProtocolLatencyMs: Long?,
     val connectionStatus: ConnectionStatus,
-    val connectedDeviceName: String?
+    val connectedDeviceName: String?,
+    val tripData: TripData
 )

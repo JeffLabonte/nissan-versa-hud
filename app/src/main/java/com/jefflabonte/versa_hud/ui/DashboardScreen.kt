@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jefflabonte.versa_hud.ConnectionStatus
 import com.jefflabonte.versa_hud.DashboardContext
+import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGreen
 import com.jefflabonte.versa_hud.ui.theme.ConnectionRed
@@ -35,6 +37,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 private const val LATENCY_TICK_MS = 1000L
+private const val TRIP_TIME_TICK_MS = 1000L
 
 /**
  * Stateful wrapper that keeps the latency readout live by ticking once per
@@ -44,6 +47,7 @@ private const val LATENCY_TICK_MS = 1000L
 @Composable
 fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
     var latencyMillis by remember { mutableLongStateOf(0L) }
+    var tripTimeNowMillis by remember { mutableLongStateOf(context.lastUpdateMillis) }
 
     LaunchedEffect(context.lastUpdateMillis) {
         while (true) {
@@ -53,6 +57,23 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
     }
 
     val isLive = context.connectionStatus == ConnectionStatus.CONNECTED
+    LaunchedEffect(context.tripData.startTimeMillis, context.connectionStatus) {
+        while (isLive) {
+            tripTimeNowMillis = System.currentTimeMillis()
+            delay(TRIP_TIME_TICK_MS)
+        }
+    }
+    val tripTimeEndMillis = if (isLive) {
+        tripTimeNowMillis
+    } else {
+        context.tripData.endTimeMillis ?: context.lastUpdateMillis
+    }
+    val tripElapsedMillis = elapsedTripMillis(context.tripData, tripTimeEndMillis)
+    val averageSpeed = if (tripElapsedMillis > 0L) {
+        context.tripData.distanceKm / (tripElapsedMillis / 3_600_000.0)
+    } else {
+        0.0
+    }
     val latencyDisplay = if (latencyMillis < 1000) "$latencyMillis ms"
     else String.format(Locale.US, "%.1fs", latencyMillis / 1000.0)
     val speedText = if (!isLive) "--" else context.speed?.toString() ?: "--"
@@ -80,6 +101,13 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
         } else {
             null
         },
+        tripMetrics = TripMetrics(
+            distanceKm = context.tripData.distanceKm,
+            elapsedMillis = tripElapsedMillis,
+            averageSpeedKmh = averageSpeed,
+            fuelConsumedLiters = context.tripData.fuelConsumedLiters,
+            fuelLevelPercent = context.tripData.fuelLevelCurrent
+        ),
         statusText = statusText,
         statusColor = statusColor,
         onToggleNav = onToggleNav
@@ -94,6 +122,7 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
 private fun DashboardContent(
     speedText: String,
     latencyText: String?,
+    tripMetrics: TripMetrics,
     statusText: String,
     statusColor: Color,
     onToggleNav: () -> Unit
@@ -136,6 +165,7 @@ private fun DashboardContent(
                 fontSize = 24.sp,
                 color = ConnectionGray
             )
+            TripMetricsContent(tripMetrics)
         }
 
         Column(
@@ -158,5 +188,83 @@ private fun DashboardContent(
                 )
             }
         }
+
     }
+}
+
+private data class TripMetrics(
+    val distanceKm: Double,
+    val elapsedMillis: Long,
+    val averageSpeedKmh: Double,
+    val fuelConsumedLiters: Double,
+    val fuelLevelPercent: Float?
+)
+
+@Composable
+private fun TripMetricsContent(metrics: TripMetrics) {
+    val format = Locale.US
+    val fuelLevel = metrics.fuelLevelPercent?.let { String.format(format, "%.0f", it) } ?: "--"
+    Column(
+        modifier = Modifier.padding(top = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_distance,
+                    String.format(format, "%.2f", metrics.distanceKm)
+                ),
+                color = ConnectionGray,
+                fontSize = 14.sp
+            )
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_elapsed_time,
+                    formatElapsedTime(metrics.elapsedMillis)
+                ),
+                color = ConnectionGray,
+                fontSize = 14.sp
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_average_speed,
+                    String.format(format, "%.1f", metrics.averageSpeedKmh)
+                ),
+                color = ConnectionGray,
+                fontSize = 14.sp
+            )
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_fuel_consumed,
+                    String.format(format, "%.2f", metrics.fuelConsumedLiters)
+                ),
+                color = ConnectionGray,
+                fontSize = 14.sp
+            )
+        }
+        Text(
+            stringResource(
+                com.jefflabonte.versa_hud.R.string.dashboard_fuel_level,
+                fuelLevel
+            ),
+            color = ConnectionGray,
+            fontSize = 14.sp
+        )
+    }
+}
+
+private fun elapsedTripMillis(tripData: TripData, endMillis: Long): Long {
+    val startMillis = tripData.startTimeMillis ?: return 0L
+    return (endMillis - startMillis).coerceAtLeast(0L)
+}
+
+private fun formatElapsedTime(elapsedMillis: Long): String {
+    val totalSeconds = elapsedMillis / 1000L
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
 }

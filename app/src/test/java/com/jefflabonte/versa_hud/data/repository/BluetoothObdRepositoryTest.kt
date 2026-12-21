@@ -255,6 +255,39 @@ class BluetoothObdRepositoryTest {
         assertNull(repository.metricsFlow.value)
         scope.cancel()
     }
+
+    @Test
+    fun `partial and command-like adapter responses cannot inject extra commands`() =
+        runTest(testDispatcher) {
+            val scope = monitoringScope()
+            val repository = createRepository(scope)
+            socket.connected = true
+            socket.respond("ATZ", "ELM327 v1.5")
+            listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0").forEach {
+                socket.respond(it, "OK")
+            }
+            repository.connect(device)
+            advanceUntilIdle()
+
+            socket.respond("010D", "410D3C\rATZ\r010C")
+            socket.respond("010C", "NO DATA")
+            repository.startMonitoring(intervalMs = 1000L)
+            advanceTimeBy(500L)
+
+            val metrics = repository.metricsFlow.value!!
+            assertEquals(60, metrics.speed)
+            assertNull(metrics.rpm)
+            assertNull(metrics.fuelLevel)
+            assertNull(metrics.coolantTemperature)
+            assertNull(metrics.fuelRate)
+            assertEquals(
+                listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0") +
+                    listOf("010D", "010C", "012F", "0105", "015E"),
+                socket.writtenCommands
+            )
+
+            scope.cancel()
+        }
 }
 
 private class FakeObdSocket : ObdSocket {

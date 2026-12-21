@@ -15,6 +15,11 @@
     <string name="dashboard_current_speed">Current speed %1$s kilometers per hour</string>
     <string name="dashboard_speed_unit">km/h</string>
     <string name="dashboard_latency">Latency: %1$s</string>
+    <string name="dashboard_distance">Distance: %1$s km</string>
+    <string name="dashboard_elapsed_time">Time: %1$s</string>
+    <string name="dashboard_average_speed">Average: %1$s km/h</string>
+    <string name="dashboard_fuel_consumed">Fuel used: %1$s L</string>
+    <string name="dashboard_fuel_level">Fuel level: %1$s%%</string>
     <string name="connection_disconnected">DISCONNECTED</string>
     <string name="connection_connecting">CONNECTING</string>
     <string name="connection_stale">STALE</string>

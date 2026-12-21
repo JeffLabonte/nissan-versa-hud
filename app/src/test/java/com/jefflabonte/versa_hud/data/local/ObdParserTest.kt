@@ -79,4 +79,15 @@ class ObdParserTest {
         assertEquals(60, ObdParser.parseSpeedValue("NO DATA\r41 0D 3C\r"))
         assertEquals(1726, ObdParser.parseRpmValue("41 0C 1A F8\r41 0D 3C"))
     }
+
+    @Test
+    fun `command-like text in an adapter response is treated as payload data`() {
+        assertEquals(60, ObdParser.parseSpeedValue("41 0D 3C\rATZ\r010C"))
+    }
+
+    @Test
+    fun `control characters and incomplete markers do not produce values`() {
+        assertNull(ObdParser.parseSpeedValue("\u0000\u0001ATZ\u0002"))
+        assertNull(ObdParser.parseRpmValue("41 0C 1A"))
+    }
 }
