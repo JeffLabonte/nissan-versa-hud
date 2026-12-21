@@ -118,6 +118,40 @@ class BluetoothObdRepositoryTest {
     }
 
     @Test
+    fun `startMonitoring emits repeated equal-valued snapshots`() = runTest(testDispatcher) {
+        val scope = monitoringScope()
+        val repository = createRepository(scope)
+        socket.connected = true
+        socket.respond("ATZ", "ELM327 v1.5")
+        listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0").forEach { socket.respond(it, "OK") }
+        repository.connect(device)
+        advanceUntilIdle()
+
+        listOf(
+            "010D" to "410D3C",
+            "010C" to "410C1AF8",
+            "012F" to "412FFF",
+            "0105" to "410582",
+            "015E" to "415E0100"
+        ).forEach { (command, response) -> socket.respond(command, response) }
+
+        repository.startMonitoring(intervalMs = 1000L)
+        advanceTimeBy(500L)
+
+        repository.metricsFlow.test {
+            val first = awaitItem()!!
+            advanceTimeBy(1000L)
+            val second = awaitItem()!!
+
+            assertEquals(first.speed, second.speed)
+            assertEquals(first.rpm, second.rpm)
+            assertTrue(second.sampleSequence > first.sampleSequence)
+        }
+
+        scope.cancel()
+    }
+
+    @Test
     fun `stopMonitoring stops polling but keeps the socket open`() = runTest(testDispatcher) {
         val scope = monitoringScope()
         val repository = createRepository(scope)

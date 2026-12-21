@@ -52,6 +52,7 @@ class BluetoothObdRepository @Inject constructor(
     override val metricsFlow: StateFlow<ObdMetrics?> = _metricsFlow
 
     private var pollingJob: Job? = null
+    private var sampleSequence = 0L
 
     override fun getAtzInfo(): String = atzInfo
 
@@ -121,7 +122,10 @@ class BluetoothObdRepository @Inject constructor(
             coolantTemperature = getCoolantTemperature(),
             fuelRate = getFuelRate()
         )
-        metrics.copy(communicationDelayMs = System.currentTimeMillis() - startTime)
+        metrics.copy(
+            communicationDelayMs = System.currentTimeMillis() - startTime,
+            sampleSequence = ++sampleSequence
+        )
     }
 
     private suspend fun getSpeed(): Int? = runCommand {

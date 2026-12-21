@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,28 +36,20 @@ import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGreen
 import com.jefflabonte.versa_hud.ui.theme.ConnectionRed
 import com.jefflabonte.versa_hud.ui.theme.ConnectionYellow
+import com.jefflabonte.versa_hud.ui.theme.HudAccent
+import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-private const val LATENCY_TICK_MS = 1000L
 private const val TRIP_TIME_TICK_MS = 1000L
 
 /**
- * Stateful wrapper that keeps the latency readout live by ticking once per
- * second while the dashboard is visible, then delegates to the stateless
- * [DashboardContent].
+ * Stateful wrapper that keeps trip elapsed time live while the dashboard is
+ * visible, then delegates to the stateless [DashboardContent].
  */
 @Composable
 fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
-    var latencyMillis by remember { mutableLongStateOf(0L) }
     var tripTimeNowMillis by remember { mutableLongStateOf(context.lastUpdateMillis) }
-
-    LaunchedEffect(context.lastUpdateMillis) {
-        while (true) {
-            latencyMillis = System.currentTimeMillis() - context.lastUpdateMillis
-            delay(LATENCY_TICK_MS)
-        }
-    }
 
     val isLive = context.connectionStatus == ConnectionStatus.CONNECTED
     LaunchedEffect(context.tripData.startTimeMillis, context.connectionStatus) {
@@ -74,8 +69,10 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
     } else {
         0.0
     }
-    val latencyDisplay = if (latencyMillis < 1000) "$latencyMillis ms"
-    else String.format(Locale.US, "%.1fs", latencyMillis / 1000.0)
+    val latencyDisplay = context.obdProtocolLatencyMs?.let { latencyMillis ->
+        if (latencyMillis < 1000) "$latencyMillis ms"
+        else String.format(Locale.US, "%.1fs", latencyMillis / 1000.0)
+    } ?: "--"
     val speedText = if (!isLive) "--" else context.speed?.toString() ?: "--"
     val statusText = when (context.connectionStatus) {
         ConnectionStatus.DISCONNECTED -> stringResource(com.jefflabonte.versa_hud.R.string.connection_disconnected)
@@ -150,10 +147,24 @@ private fun DashboardContent(
             },
         contentAlignment = Alignment.Center
     ) {
+        VersaBrandMark(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(20.dp),
+            compact = true
+        )
+        Text(
+            text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_subtitle),
+            color = HudMuted,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 26.dp, end = 20.dp)
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = speedText,
-                fontSize = 120.sp,
+                fontSize = 116.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onBackground,
                 modifier = Modifier.semantics {
@@ -163,7 +174,8 @@ private fun DashboardContent(
             Text(
                 text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_speed_unit),
                 fontSize = 24.sp,
-                color = ConnectionGray
+                color = HudAccent,
+                fontWeight = FontWeight.SemiBold
             )
             TripMetricsContent(tripMetrics)
         }
@@ -203,56 +215,70 @@ private data class TripMetrics(
 @Composable
 private fun TripMetricsContent(metrics: TripMetrics) {
     val format = Locale.US
+    val colors = MaterialTheme.colorScheme
     val fuelLevel = metrics.fuelLevelPercent?.let { String.format(format, "%.0f", it) } ?: "--"
-    Column(
-        modifier = Modifier.padding(top = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = Modifier
+            .padding(top = 20.dp)
+            .fillMaxWidth(0.9f),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
-                stringResource(
-                    com.jefflabonte.versa_hud.R.string.dashboard_distance,
-                    String.format(format, "%.2f", metrics.distanceKm)
-                ),
-                color = ConnectionGray,
-                fontSize = 14.sp
+                text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_trip_summary),
+                style = MaterialTheme.typography.labelSmall,
+                color = HudMuted
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    stringResource(
+                        com.jefflabonte.versa_hud.R.string.dashboard_distance,
+                        String.format(format, "%.2f", metrics.distanceKm)
+                    ),
+                    color = colors.onSurface,
+                    fontSize = 14.sp
+                )
+                Text(
+                    stringResource(
+                        com.jefflabonte.versa_hud.R.string.dashboard_elapsed_time,
+                        formatElapsedTime(metrics.elapsedMillis)
+                    ),
+                    color = colors.onSurface,
+                    fontSize = 14.sp
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    stringResource(
+                        com.jefflabonte.versa_hud.R.string.dashboard_average_speed,
+                        String.format(format, "%.1f", metrics.averageSpeedKmh)
+                    ),
+                    color = colors.onSurface,
+                    fontSize = 14.sp
+                )
+                Text(
+                    stringResource(
+                        com.jefflabonte.versa_hud.R.string.dashboard_fuel_consumed,
+                        String.format(format, "%.2f", metrics.fuelConsumedLiters)
+                    ),
+                    color = colors.onSurface,
+                    fontSize = 14.sp
+                )
+            }
             Text(
                 stringResource(
-                    com.jefflabonte.versa_hud.R.string.dashboard_elapsed_time,
-                    formatElapsedTime(metrics.elapsedMillis)
+                    com.jefflabonte.versa_hud.R.string.dashboard_fuel_level,
+                    fuelLevel
                 ),
-                color = ConnectionGray,
+                color = colors.onSurface,
                 fontSize = 14.sp
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
-                stringResource(
-                    com.jefflabonte.versa_hud.R.string.dashboard_average_speed,
-                    String.format(format, "%.1f", metrics.averageSpeedKmh)
-                ),
-                color = ConnectionGray,
-                fontSize = 14.sp
-            )
-            Text(
-                stringResource(
-                    com.jefflabonte.versa_hud.R.string.dashboard_fuel_consumed,
-                    String.format(format, "%.2f", metrics.fuelConsumedLiters)
-                ),
-                color = ConnectionGray,
-                fontSize = 14.sp
-            )
-        }
-        Text(
-            stringResource(
-                com.jefflabonte.versa_hud.R.string.dashboard_fuel_level,
-                fuelLevel
-            ),
-            color = ConnectionGray,
-            fontSize = 14.sp
-        )
     }
 }
 

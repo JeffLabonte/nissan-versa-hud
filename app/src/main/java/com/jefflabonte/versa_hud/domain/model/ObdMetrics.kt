@@ -9,5 +9,10 @@ data class ObdMetrics(
     val fuelLevel: Float? = null,
     val coolantTemperature: Int? = null,
     val fuelRate: Double? = null,
-    val communicationDelayMs: Long? = null
+    val communicationDelayMs: Long? = null,
+    /**
+     * Identifies each polling sample so equal-valued readings are still
+     * delivered through the repository StateFlow.
+     */
+    val sampleSequence: Long = 0L
 )
