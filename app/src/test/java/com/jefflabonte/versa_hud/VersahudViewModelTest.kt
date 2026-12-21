@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
+import com.jefflabonte.versa_hud.domain.repository.SettingsRepository
 import com.jefflabonte.versa_hud.domain.system.BluetoothDeviceSource
 import com.jefflabonte.versa_hud.domain.system.TimeProvider
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
@@ -42,6 +43,7 @@ class VersahudViewModelTest {
     private val getObdMetricsUseCase: GetObdMetricsUseCase = mockk(relaxed = true)
     private val manageConnectionUseCase: ManageConnectionUseCase = mockk(relaxed = true)
     private val tripRepository: TripRepository = mockk(relaxed = true)
+    private val settingsRepository: SettingsRepository = mockk(relaxed = true)
     private val bluetoothDeviceSource: BluetoothDeviceSource = mockk(relaxed = true)
 
     // The trip state machine is pure logic: use the real implementation so
@@ -49,6 +51,7 @@ class VersahudViewModelTest {
     private val calculateTripStatsUseCase = CalculateTripStatsUseCase()
 
     private lateinit var metricsFlow: MutableStateFlow<ObdMetrics?>
+    private lateinit var capacityFlow: MutableStateFlow<Double?>
     private lateinit var viewModel: VersahudViewModel
     private val testDispatcher = StandardTestDispatcher()
     private var testNowMillis = 0L
@@ -63,8 +66,10 @@ class VersahudViewModelTest {
         Dispatchers.setMain(testDispatcher)
         testNowMillis = System.currentTimeMillis()
         metricsFlow = MutableStateFlow(null)
+        capacityFlow = MutableStateFlow(null)
         every { tripRepository.getAllTrips() } returns flowOf(emptyList())
         every { getObdMetricsUseCase() } returns metricsFlow
+        every { settingsRepository.fuelTankCapacityLiters } returns capacityFlow
         every { bluetoothDeviceSource.displayName(any()) } returns "Mock OBD"
         every { bluetoothDeviceSource.isEnabled() } returns true
         every { bluetoothDeviceSource.pairedDevices() } returns emptyList()
@@ -81,6 +86,7 @@ class VersahudViewModelTest {
     private fun createViewModel(): VersahudViewModel = VersahudViewModel(
         getObdMetricsUseCase,
         manageConnectionUseCase,
+        settingsRepository,
         calculateTripStatsUseCase,
         tripRepository,
         bluetoothDeviceSource,
@@ -97,6 +103,19 @@ class VersahudViewModelTest {
             assertNull(state.currentSpeed)
             assertTrue(state.showNav)
         }
+    }
+
+    @Test
+    fun `loads and persists fuel tank capacity setting`() = runTest(testDispatcher) {
+        capacityFlow.value = 42.0
+        advanceUntilIdle()
+
+        assertEquals(42.0, viewModel.uiState.value.fuelTankCapacityLiters)
+
+        viewModel.setFuelTankCapacityLiters(45.0)
+        advanceUntilIdle()
+
+        coVerify { settingsRepository.saveFuelTankCapacityLiters(45.0) }
     }
 
     @Test

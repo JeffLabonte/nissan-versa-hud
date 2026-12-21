@@ -27,7 +27,8 @@ class CalculateTripStatsUseCase @Inject constructor() {
         currentState: TripData,
         lastUpdateMillis: Long,
         now: Long,
-        isCarOn: Boolean
+        isCarOn: Boolean,
+        fuelTankCapacityLiters: Double? = null
     ): TripStateResult {
         val carNowOn = (metrics.rpm ?: 0) > ENGINE_ON_RPM_THRESHOLD
         val wasRunning = isCarOn
@@ -59,7 +60,26 @@ class CalculateTripStatsUseCase @Inject constructor() {
                 val dtHours = timeSinceLastUpdate / 3600000.0
                 if (timeSinceLastUpdate <= MAX_ACCUMULATION_GAP_MS && dtHours > 0.0) {
                     val distance = (metrics.speed ?: 0) * dtHours
-                    val fuel = fuelRateLph * dtHours
+                    val fuel = if (fuelRateLph.isFinite() && fuelRateLph > 0.0) {
+                        fuelRateLph * dtHours
+                    } else {
+                        val previousLevel = currentState.fuelLevelCurrent
+                        val currentLevel = metrics.fuelLevel
+                        if (
+                            fuelTankCapacityLiters != null &&
+                            fuelTankCapacityLiters.isFinite() &&
+                            fuelTankCapacityLiters > 0.0 &&
+                            previousLevel != null &&
+                            currentLevel != null &&
+                            previousLevel in 0f..100f &&
+                            currentLevel in 0f..100f &&
+                            previousLevel > currentLevel
+                        ) {
+                            (previousLevel - currentLevel) / 100.0 * fuelTankCapacityLiters
+                        } else {
+                            0.0
+                        }
+                    }
                     currentState.copy(
                         distanceKm = currentState.distanceKm + distance,
                         fuelConsumedLiters = currentState.fuelConsumedLiters + fuel,

@@ -1,9 +1,12 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.domain.model.TripData
@@ -26,6 +29,7 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("Saved Trips").assertIsDisplayed()
         composeRule.onNodeWithText("No saved trips found").assertIsDisplayed()
+        composeRule.onNodeWithText("Capacity (litres)").assertIsDisplayed()
     }
 
     @Test
@@ -54,5 +58,24 @@ class SettingsScreenTest {
         composeRule.onNodeWithContentDescription("Delete trip").performClick()
         composeRule.waitUntil { deletedId != null }
         assertEquals(5, deletedId)
+    }
+
+    @Test
+    fun capacitySavesOnlyAfterImeAction() {
+        val savedValues = mutableListOf<Double?>()
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                onFuelTankCapacityChanged = { savedValues += it }
+            )
+        }
+
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextInput("42")
+        assertEquals(emptyList<Double?>(), savedValues)
+
+        field.performImeAction()
+        assertEquals(listOf(42.0), savedValues)
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.jefflabonte.versa_hud.domain.repository.SettingsRepository
@@ -21,15 +22,31 @@ class DataStoreSettingsRepository @Inject constructor(
 ) : SettingsRepository {
 
     private val LAST_DEVICE_ADDRESS = stringPreferencesKey("last_device_address")
+    private val FUEL_TANK_CAPACITY_LITERS = doublePreferencesKey("fuel_tank_capacity_liters")
 
     override val lastDeviceAddress: Flow<String?> = context.dataStore.data
         .map { preferences ->
             preferences[LAST_DEVICE_ADDRESS]
         }
 
+    override val fuelTankCapacityLiters: Flow<Double?> = context.dataStore.data
+        .map { preferences ->
+            preferences[FUEL_TANK_CAPACITY_LITERS]
+        }
+
     override suspend fun saveLastDeviceAddress(address: String) {
         context.dataStore.edit { preferences ->
             preferences[LAST_DEVICE_ADDRESS] = address
+        }
+    }
+
+    override suspend fun saveFuelTankCapacityLiters(capacityLiters: Double?) {
+        context.dataStore.edit { preferences ->
+            if (capacityLiters == null) {
+                preferences.remove(FUEL_TANK_CAPACITY_LITERS)
+            } else {
+                preferences[FUEL_TANK_CAPACITY_LITERS] = capacityLiters
+            }
         }
     }
 }

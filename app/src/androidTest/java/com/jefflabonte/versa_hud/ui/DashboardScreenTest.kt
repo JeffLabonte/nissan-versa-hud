@@ -2,6 +2,7 @@ package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,25 +45,25 @@ class DashboardScreenTest {
     )
 
     @Test
-    fun disconnected_showsDashSpeedAndStatus() {
+    fun disconnected_showsDashSpeedAndStatusIcon() {
         composeRule.setContent {
             DashboardScreen(context = disconnectedContext, onToggleNav = {})
         }
 
         composeRule.onNodeWithText("--").assertIsDisplayed()
-        composeRule.onNodeWithText("DISCONNECTED").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Connection status: DISCONNECTED").assertIsDisplayed()
         composeRule.onNodeWithText("km/h").assertIsDisplayed()
     }
 
     @Test
-    fun connected_showsSpeedDeviceNameAndLatency() {
+    fun connected_showsSpeedDeviceNameAndLatencyIcons() {
         composeRule.setContent {
             DashboardScreen(context = connectedContext, onToggleNav = {})
         }
 
         composeRule.onNodeWithText("88").assertIsDisplayed()
-        composeRule.onNodeWithText("ELM327").assertIsDisplayed()
-        composeRule.onNodeWithText("Latency: 35 ms").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Connection status: ELM327").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Response latency: 35 ms").assertIsDisplayed()
         composeRule.onNodeWithText("Distance:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Average:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Fuel used:", substring = true).assertIsDisplayed()
@@ -88,7 +89,7 @@ class DashboardScreenTest {
             DashboardScreen(context = staleContext, onToggleNav = {})
         }
 
-        composeRule.onNodeWithText("STALE").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Connection status: STALE").assertIsDisplayed()
         composeRule.onNodeWithText("--").assertIsDisplayed()
     }
 
@@ -99,6 +100,8 @@ class DashboardScreenTest {
             DashboardScreen(context = offlineContext, onToggleNav = {})
         }
 
-        composeRule.onNodeWithText("OFFLINE - RECONNECTING").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            "Connection status: OFFLINE - RECONNECTING"
+        ).assertIsDisplayed()
     }
 }

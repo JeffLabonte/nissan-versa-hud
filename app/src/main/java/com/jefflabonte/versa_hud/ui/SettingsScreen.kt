@@ -20,14 +20,25 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,9 +53,32 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     savedTrips: List<TripData>,
-    onDeleteTrip: (TripData) -> Unit
+    onDeleteTrip: (TripData) -> Unit,
+    fuelTankCapacityLiters: Double? = null,
+    onFuelTankCapacityChanged: (Double?) -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
+    var capacityText by remember {
+        mutableStateOf(fuelTankCapacityLiters?.toString().orEmpty())
+    }
+    var isEditing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(fuelTankCapacityLiters) {
+        if (!isEditing) {
+            capacityText = fuelTankCapacityLiters?.toString().orEmpty()
+        }
+    }
+
+    fun commitCapacity() {
+        if (capacityText.isBlank()) {
+            onFuelTankCapacityChanged(null)
+        } else {
+            capacityText.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it > 0.0 }
+                ?.let(onFuelTankCapacityChanged)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -59,6 +93,57 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineMedium.copy(color = colors.onBackground),
             modifier = Modifier.padding(vertical = 16.dp)
         )
+
+        Text(
+            text = stringResource(com.jefflabonte.versa_hud.R.string.fuel_tank_capacity),
+            style = MaterialTheme.typography.titleMedium.copy(color = colors.onBackground)
+        )
+        OutlinedTextField(
+            value = capacityText,
+            onValueChange = { value ->
+                capacityText = value
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) {
+                        isEditing = true
+                    } else if (isEditing) {
+                        commitCapacity()
+                        isEditing = false
+                    }
+                },
+            singleLine = true,
+            isError = capacityText.isNotBlank() &&
+                (capacityText.toDoubleOrNull()?.let { it <= 0.0 || !it.isFinite() } != false),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    commitCapacity()
+                    isEditing = false
+                    focusManager.clearFocus()
+                }
+            ),
+            label = {
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_label))
+            },
+            supportingText = {
+                Text(
+                    stringResource(
+                        if (capacityText.isNotBlank() &&
+                            (capacityText.toDoubleOrNull()?.let {
+                                it <= 0.0 || !it.isFinite()
+                            } != false)
+                        ) {
+                            com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_invalid
+                        } else {
+                            com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_help
+                        }
+                    )
+                )
+            }
+        )
+        Spacer(Modifier.height(16.dp))
 
         if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {

@@ -8,6 +8,7 @@ import com.jefflabonte.versa_hud.domain.model.ObdMetrics
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.domain.model.TripTransition
 import com.jefflabonte.versa_hud.domain.repository.TripRepository
+import com.jefflabonte.versa_hud.domain.repository.SettingsRepository
 import com.jefflabonte.versa_hud.domain.system.BluetoothDeviceSource
 import com.jefflabonte.versa_hud.domain.system.TimeProvider
 import com.jefflabonte.versa_hud.domain.usecase.CalculateTripStatsUseCase
@@ -30,6 +31,7 @@ import javax.inject.Inject
 class VersahudViewModel @Inject constructor(
     private val getObdMetricsUseCase: GetObdMetricsUseCase,
     private val manageConnectionUseCase: ManageConnectionUseCase,
+    private val settingsRepository: SettingsRepository,
     private val calculateTripStatsUseCase: CalculateTripStatsUseCase,
     private val tripRepository: TripRepository,
     private val bluetoothDeviceSource: BluetoothDeviceSource,
@@ -64,7 +66,24 @@ class VersahudViewModel @Inject constructor(
 
     init {
         Log.d(TAG, "ViewModel initialized")
+        startSettingsFlow()
         startCoreLogicFlow()
+    }
+
+    private fun startSettingsFlow() {
+        settingsRepository.fuelTankCapacityLiters
+            .onEach { capacity ->
+                _uiState.update { it.copy(fuelTankCapacityLiters = capacity) }
+            }
+            .launchIn(viewModelScope)
+    }
+
+    fun setFuelTankCapacityLiters(capacityLiters: Double?) {
+        viewModelScope.launch(ioDispatcher) {
+            settingsRepository.saveFuelTankCapacityLiters(
+                capacityLiters?.takeIf { it.isFinite() && it > 0.0 }
+            )
+        }
     }
 
     private fun startCoreLogicFlow() {
@@ -319,7 +338,8 @@ class VersahudViewModel @Inject constructor(
             currentState = currentState.tripData,
             lastUpdateMillis = currentState.lastUpdateMillis,
             now = now,
-            isCarOn = currentState.isCarOn
+            isCarOn = currentState.isCarOn,
+            fuelTankCapacityLiters = currentState.fuelTankCapacityLiters
         )
 
         when (result.transition) {

@@ -246,7 +246,9 @@ fun VersahudApp(
                         val savedTrips by viewModel.savedTrips.collectAsStateWithLifecycle()
                         SettingsScreen(
                             savedTrips = savedTrips,
-                            onDeleteTrip = { viewModel.deleteTrip(it) }
+                            onDeleteTrip = { viewModel.deleteTrip(it) },
+                            fuelTankCapacityLiters = uiState.fuelTankCapacityLiters,
+                            onFuelTankCapacityChanged = viewModel::setFuelTankCapacityLiters
                         )
                     }
                 }

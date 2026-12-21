@@ -40,7 +40,8 @@ data class VersahudUiState(
     val connectedDeviceName: String? = null,
     val permissionsGranted: Boolean = false,
     val bluetoothEnabled: Boolean = true,
-    val pairedDevices: List<DeviceUi> = emptyList()
+    val pairedDevices: List<DeviceUi> = emptyList(),
+    val fuelTankCapacityLiters: Double? = null
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE
     val isConnecting: Boolean get() = connectionStatus == ConnectionStatus.CONNECTING

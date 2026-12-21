@@ -10,7 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,11 +98,15 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
 
     DashboardContent(
         speedText = speedText,
-        latencyText = if (isLive) {
-            stringResource(com.jefflabonte.versa_hud.R.string.dashboard_latency, latencyDisplay)
-        } else {
-            null
-        },
+        latencyDescription = stringResource(
+            com.jefflabonte.versa_hud.R.string.dashboard_latency_description,
+            latencyDisplay
+        ),
+        showLatencyIcon = isLive,
+        connectionDescription = stringResource(
+            com.jefflabonte.versa_hud.R.string.dashboard_connection_description,
+            statusText
+        ),
         tripMetrics = TripMetrics(
             distanceKm = context.tripData.distanceKm,
             elapsedMillis = tripElapsedMillis,
@@ -105,7 +114,6 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
             fuelConsumedLiters = context.tripData.fuelConsumedLiters,
             fuelLevelPercent = context.tripData.fuelLevelCurrent
         ),
-        statusText = statusText,
         statusColor = statusColor,
         onToggleNav = onToggleNav
     )
@@ -118,9 +126,10 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
 @Composable
 private fun DashboardContent(
     speedText: String,
-    latencyText: String?,
+    latencyDescription: String,
+    showLatencyIcon: Boolean,
+    connectionDescription: String,
     tripMetrics: TripMetrics,
-    statusText: String,
     statusColor: Color,
     onToggleNav: () -> Unit
 ) {
@@ -147,6 +156,28 @@ private fun DashboardContent(
             },
         contentAlignment = Alignment.Center
     ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 16.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Bluetooth,
+                contentDescription = connectionDescription,
+                tint = statusColor,
+                modifier = Modifier.size(24.dp)
+            )
+            if (showLatencyIcon) {
+                Icon(
+                    imageVector = Icons.Default.Speed,
+                    contentDescription = latencyDescription,
+                    tint = ConnectionGray,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = speedText,
@@ -164,27 +195,6 @@ private fun DashboardContent(
                 fontWeight = FontWeight.SemiBold
             )
             TripMetricsContent(tripMetrics)
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = statusText,
-                color = statusColor,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-            if (latencyText != null) {
-                Text(
-                    text = latencyText,
-                    color = ConnectionGray,
-                    fontSize = 14.sp
-                )
-            }
         }
 
     }

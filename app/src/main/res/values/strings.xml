@@ -18,6 +18,8 @@
     <string name="dashboard_current_speed">Current speed %1$s kilometers per hour</string>
     <string name="dashboard_speed_unit">km/h</string>
     <string name="dashboard_latency">Latency: %1$s</string>
+    <string name="dashboard_connection_description">Connection status: %1$s</string>
+    <string name="dashboard_latency_description">Response latency: %1$s</string>
     <string name="dashboard_distance">Distance: %1$s km</string>
     <string name="dashboard_elapsed_time">Time: %1$s</string>
     <string name="dashboard_average_speed">Average: %1$s km/h</string>
@@ -34,6 +36,10 @@
     <string name="offline_device">Device: %1$s</string>
     <string name="saved_trips">Saved Trips</string>
     <string name="saved_trips_empty">No saved trips found</string>
+    <string name="fuel_tank_capacity">Fuel tank capacity</string>
+    <string name="fuel_tank_capacity_label">Capacity (litres)</string>
+    <string name="fuel_tank_capacity_help">Used only when fuel-rate telemetry is unavailable. Leave blank to disable.</string>
+    <string name="fuel_tank_capacity_invalid">Enter a positive capacity or leave blank.</string>
     <string name="trip_distance">Distance</string>
     <string name="trip_fuel">Fuel</string>
     <string name="trip_coolant">Coolant</string>

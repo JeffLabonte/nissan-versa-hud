@@ -133,6 +133,56 @@ class CalculateTripStatsUseCaseTest {
     }
 
     @Test
+    fun `falls back to positive fuel level decrease with configured capacity`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            fuelLevelCurrent = 80f,
+            startTimeMillis = 1000L,
+            lastKnownTimestamp = 2000L
+        )
+
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, fuelLevel = 78f),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true,
+            fuelTankCapacityLiters = 50.0
+        )
+
+        assertEquals(1.0, result.tripData.fuelConsumedLiters, 0.001)
+    }
+
+    @Test
+    fun `fuel level fallback ignores increases and unchanged levels`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            fuelLevelCurrent = 80f,
+            startTimeMillis = 1000L
+        )
+
+        val unchanged = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, fuelLevel = 80f),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true,
+            fuelTankCapacityLiters = 50.0
+        )
+        val increased = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, fuelLevel = 81f),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true,
+            fuelTankCapacityLiters = 50.0
+        )
+
+        assertEquals(0.0, unchanged.tripData.fuelConsumedLiters, 0.001)
+        assertEquals(0.0, increased.tripData.fuelConsumedLiters, 0.001)
+    }
+
+    @Test
     fun `updates current fuel level while engine is running`() {
         val initialTrip = TripData(
             isInitialized = true,
