@@ -91,11 +91,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun requiredPermissions(): Array<String> {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+internal fun requiredPermissions(sdkInt: Int = Build.VERSION.SDK_INT): Array<String> {
+    return if (sdkInt >= Build.VERSION_CODES.S) {
+        arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
     } else {
-        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        emptyArray()
     }
 }
 

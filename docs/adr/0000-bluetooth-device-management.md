@@ -24,7 +24,11 @@ Implement a lightweight persistence layer using **SharedPreferences** (JSON stor
 * A new data class `BluetoothDeviceInfo` will be introduced.
 * New repository `BluetoothDeviceRepository` with CRUD methods.
 * ViewModel and UI screens to consume the repository.
-* Runtime permissions (`BLUETOOTH_CONNECT`) will be requested; legacy permissions handled via manifest for API <31.
+* Device management is limited to bonded devices. The app does not perform
+  Bluetooth discovery or scanning.
+* Android 12+ requests only `BLUETOOTH_CONNECT` at runtime. On API <31,
+  `BLUETOOTH` and `BLUETOOTH_ADMIN` are supplied by the manifest and no
+  runtime location permission is requested.
 
 ## Implementation Plan
 Refer to the *Test‑First & ADR Documentation Plan* for test‑first development steps. Once tests pass, implement the repository and UI components accordingly.

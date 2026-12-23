@@ -100,8 +100,12 @@ with Room. Keep both behind their domain repository interfaces.
 ### Permissions and device discovery
 
 - Permission requests belong in the Activity layer. On Android 12 and newer,
-  request `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`; on older Android versions,
-  request fine location as required by Bluetooth discovery.
+  request `BLUETOOTH_CONNECT`. On older Android versions, the legacy
+  `BLUETOOTH` and `BLUETOOTH_ADMIN` manifest permissions are sufficient; do not
+  request runtime location permission.
+- Device discovery is intentionally limited to already-paired devices:
+  `AndroidBluetoothDeviceSource` reads bonded devices and connects to them; it
+  does not scan for new devices.
 - Do not enumerate paired devices until the required permissions are granted.
   Report the combined permission result to the ViewModel, which refreshes the
   device list and may reconnect the saved adapter.
