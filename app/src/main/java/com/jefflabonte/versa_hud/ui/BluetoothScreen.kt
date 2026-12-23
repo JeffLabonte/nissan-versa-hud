@@ -59,6 +59,9 @@ fun BluetoothScreen(
     pairedDevicesLoadStatus: CollectionLoadStatus = CollectionLoadStatus.LOADED
 ) {
     val colors = MaterialTheme.colorScheme
+    val connectionProgressDescription = stringResource(
+        com.jefflabonte.versa_hud.R.string.bluetooth_connection_in_progress
+    )
 
     Column(
         modifier = Modifier
@@ -184,7 +187,11 @@ fun BluetoothScreen(
                     Text(
                         text = status,
                         style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier
+                            .padding(bottom = 8.dp)
+                            .semantics {
+                                liveRegion = LiveRegionMode.Polite
+                            }
                     )
                 }
                 connectionFailure?.let { failure ->
@@ -214,6 +221,13 @@ fun BluetoothScreen(
                     }
                 }
                 if (isConnecting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(bottom = 8.dp)
+                            .semantics {
+                                contentDescription = connectionProgressDescription
+                            }
+                    )
                     Button(
                         onClick = onCancel,
                         modifier = Modifier

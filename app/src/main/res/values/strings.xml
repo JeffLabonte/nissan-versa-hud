@@ -19,6 +19,7 @@
     <string name="bluetooth_pairing_guidance">Pair your OBD-II adapter in Bluetooth settings, then return here and refresh the device list.</string>
     <string name="bluetooth_open_settings">Open Bluetooth settings</string>
     <string name="bluetooth_stop_connection">Stop Connection</string>
+    <string name="bluetooth_connection_in_progress">Connection in progress</string>
     <string name="bluetooth_refresh_devices">Refresh devices</string>
     <string name="bluetooth_loading_devices">Loading paired devices…</string>
     <string name="bluetooth_load_failed">Paired devices could not be loaded.</string>

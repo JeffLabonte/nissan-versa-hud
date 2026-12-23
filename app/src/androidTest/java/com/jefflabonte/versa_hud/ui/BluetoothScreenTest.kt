@@ -1,10 +1,15 @@
 package com.jefflabonte.versa_hud.ui
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -71,6 +76,42 @@ class BluetoothScreenTest {
         composeRule.onNodeWithText("Connecting to OBD-II Reader...").assertIsDisplayed()
 
         composeRule.onAllNodesWithText("OBD-II Reader")[0].assertIsNotEnabled()
+    }
+
+    @Test
+    fun connectingStateShowsLabeledProgressIndicator() {
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = devices,
+                onDeviceSelected = {},
+                onCancel = {},
+                isConnecting = true
+            )
+        }
+
+        composeRule.onNodeWithContentDescription("Connection in progress").assertIsDisplayed()
+    }
+
+    @Test
+    fun connectionStatusUsesPoliteLiveRegion() {
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = devices,
+                onDeviceSelected = {},
+                onCancel = {},
+                status = "Connecting to OBD-II Reader...",
+                isConnecting = true
+            )
+        }
+
+        composeRule
+            .onNodeWithText("Connecting to OBD-II Reader...")
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.LiveRegion,
+                    LiveRegionMode.Polite
+                )
+            )
     }
 
     @Test
