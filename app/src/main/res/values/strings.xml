@@ -66,5 +66,8 @@
     <string name="trip_distance_value">%.2f km</string>
     <string name="trip_fuel_value">%.2f L</string>
     <string name="trip_delete">Delete trip</string>
+    <string name="trip_delete_title">Delete saved trip?</string>
+    <string name="trip_delete_message">This trip will be permanently deleted.</string>
+    <string name="trip_deleted">Trip deleted.</string>
     <string name="trip_unknown_date">Unknown Date</string>
 </resources>

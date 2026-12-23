@@ -50,7 +50,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun deleteButtonInvokesCallbackWithTrip() {
+    fun deleteButtonShowsConfirmationAndCancelKeepsTrip() {
         var deletedId: Int? = null
         val trips = listOf(TripData(id = 5, distanceKm = 1.0))
         composeRule.setContent {
@@ -58,8 +58,24 @@ class SettingsScreenTest {
         }
 
         composeRule.onNodeWithContentDescription("Delete trip").performClick()
-        composeRule.waitUntil { deletedId != null }
+        composeRule.onNodeWithText("Delete saved trip?").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText("1.00 km").assertIsDisplayed()
+        assertEquals(null, deletedId)
+    }
+
+    @Test
+    fun confirmingDeletionInvokesCallbackAndShowsFeedback() {
+        var deletedId: Int? = null
+        val trips = listOf(TripData(id = 5, distanceKm = 1.0))
+        composeRule.setContent {
+            SettingsScreen(savedTrips = trips, onDeleteTrip = { deletedId = it.id })
+        }
+
+        composeRule.onNodeWithContentDescription("Delete trip").performClick()
+        composeRule.onNodeWithText("Delete trip").performClick()
         assertEquals(5, deletedId)
+        composeRule.onNodeWithText("Trip deleted.").assertIsDisplayed()
     }
 
     @Test

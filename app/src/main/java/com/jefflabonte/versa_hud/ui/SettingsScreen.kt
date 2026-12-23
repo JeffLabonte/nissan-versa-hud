@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +72,8 @@ fun SettingsScreen(
     }
     var isEditing by remember { mutableStateOf(false) }
     var capacityFeedback by remember { mutableStateOf<String?>(null) }
+    var tripPendingDeletion by remember { mutableStateOf<TripData?>(null) }
+    var deletionFeedback by remember { mutableStateOf<String?>(null) }
     val invalidCapacityMessage = stringResource(
         com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_invalid
     )
@@ -81,6 +85,9 @@ fun SettingsScreen(
     )
     val removedCapacityMessage = stringResource(
         com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_removed
+    )
+    val tripDeletedMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.trip_deleted
     )
 
     LaunchedEffect(fuelTankCapacityLiters) {
@@ -200,12 +207,49 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        TripItem(trip = trip, onDelete = { onDeleteTrip(trip) })
+                        TripItem(trip = trip, onDelete = { tripPendingDeletion = trip })
                     }
                     Spacer(Modifier.height(10.dp))
                 }
             }
         }
+        deletionFeedback?.let { feedback ->
+            Text(
+                text = feedback,
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                },
+                color = colors.primary
+            )
+        }
+    }
+
+    tripPendingDeletion?.let { trip ->
+        AlertDialog(
+            onDismissRequest = { tripPendingDeletion = null },
+            title = {
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.trip_delete_title))
+            },
+            text = {
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.trip_delete_message))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteTrip(trip)
+                        tripPendingDeletion = null
+                        deletionFeedback = tripDeletedMessage
+                    }
+                ) {
+                    Text(stringResource(com.jefflabonte.versa_hud.R.string.trip_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { tripPendingDeletion = null }) {
+                    Text(stringResource(com.jefflabonte.versa_hud.R.string.cancel))
+                }
+            }
+        )
     }
 }
 
