@@ -131,6 +131,21 @@ class DashboardScreenTest {
     }
 
     @Test
+    fun landscapeLayoutKeepsDashboardMetricsVisible() {
+        composeRule.setContent {
+            DashboardScreen(
+                context = connectedContext,
+                onToggleNav = {},
+                modifier = androidx.compose.ui.Modifier.size(640.dp, 320.dp)
+            )
+        }
+
+        composeRule.onNodeWithText("88").assertIsDisplayed()
+        composeRule.onNodeWithText("Distance:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel used:", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun largeFontScaleKeepsDashboardMetricsVisible() {
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {

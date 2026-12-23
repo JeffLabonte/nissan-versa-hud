@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Dashboard
@@ -176,7 +177,13 @@ fun VersahudApp(
         NavigationSuiteType.None
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Keep every destination, transient prompt, and startup overlay inside the
+    // same safe area while allowing each screen to retain its own spacing.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+    ) {
         NavigationSuiteScaffold(
             layoutType = navSuiteType,
             navigationSuiteItems = {
