@@ -116,6 +116,7 @@ fun DashboardScreen(
             com.jefflabonte.versa_hud.R.string.dashboard_connection_description,
             statusText
         ),
+        statusText = statusText,
         tripMetrics = TripMetrics(
             distanceKm = context.tripData.distanceKm,
             elapsedMillis = tripElapsedMillis,
@@ -142,6 +143,7 @@ private fun DashboardContent(
     latencyDescription: String,
     showLatencyIcon: Boolean,
     connectionDescription: String,
+    statusText: String,
     tripMetrics: TripMetrics,
     statusColor: Color,
     onToggleNav: () -> Unit,
@@ -193,12 +195,23 @@ private fun DashboardContent(
                     tint = colors.onBackground
                 )
             }
-            Icon(
-                imageVector = Icons.Default.Bluetooth,
-                contentDescription = connectionDescription,
-                tint = statusColor,
-                modifier = Modifier.size(24.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Bluetooth,
+                    contentDescription = connectionDescription,
+                    tint = statusColor,
+                    modifier = Modifier.size(24.dp)
+                )
+                Text(
+                    text = statusText,
+                    color = colors.onBackground,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+            }
             if (showLatencyIcon) {
                 Icon(
                     imageVector = Icons.Default.Speed,

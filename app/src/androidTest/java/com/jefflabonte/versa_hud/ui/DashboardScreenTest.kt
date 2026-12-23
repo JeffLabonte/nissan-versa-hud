@@ -59,6 +59,7 @@ class DashboardScreenTest {
 
         composeRule.onNodeWithText("--").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Connection status: DISCONNECTED").assertIsDisplayed()
+        composeRule.onNodeWithText("DISCONNECTED").assertIsDisplayed()
         composeRule.onNodeWithText("km/h").assertIsDisplayed()
     }
 
@@ -70,6 +71,7 @@ class DashboardScreenTest {
 
         composeRule.onNodeWithText("88").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Connection status: ELM327").assertIsDisplayed()
+        composeRule.onNodeWithText("ELM327").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Response latency: 35 ms").assertIsDisplayed()
         composeRule.onNodeWithText("Distance:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Average:", substring = true).assertIsDisplayed()
