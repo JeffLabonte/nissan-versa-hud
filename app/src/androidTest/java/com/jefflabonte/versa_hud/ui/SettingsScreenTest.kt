@@ -34,7 +34,27 @@ class SettingsScreenTest {
 
         composeRule.onNodeWithText("Saved Trips").assertIsDisplayed()
         composeRule.onNodeWithText("No saved trips found").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Completed drives are saved automatically. Return to monitoring to start a drive."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Return to monitoring").assertIsDisplayed()
         composeRule.onNodeWithText("Capacity (litres)").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyStateReturnToMonitoringInvokesCallback() {
+        var returnedToMonitoring = false
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                onReturnToMonitoring = { returnedToMonitoring = true }
+            )
+        }
+
+        composeRule.onNodeWithText("Return to monitoring").performClick()
+
+        assertEquals(true, returnedToMonitoring)
     }
 
     @Test

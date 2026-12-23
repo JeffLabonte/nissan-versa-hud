@@ -305,7 +305,10 @@ fun VersahudApp(
                             fuelTankCapacityLiters = uiState.fuelTankCapacityLiters,
                             onFuelTankCapacityChanged = viewModel::setFuelTankCapacityLiters,
                             savedTripsLoadStatus = savedTripsState.status,
-                            onRetrySavedTrips = viewModel::refreshSavedTrips
+                            onRetrySavedTrips = viewModel::refreshSavedTrips,
+                            onReturnToMonitoring = {
+                                viewModel.setDestination(AppDestinations.DASHBOARD)
+                            }
                         )
                     }
                 }

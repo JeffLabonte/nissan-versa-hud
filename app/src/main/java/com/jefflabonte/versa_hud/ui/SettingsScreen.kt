@@ -66,7 +66,8 @@ fun SettingsScreen(
     fuelTankCapacityLiters: Double? = null,
     onFuelTankCapacityChanged: (Double?) -> Unit = {},
     savedTripsLoadStatus: CollectionLoadStatus = CollectionLoadStatus.LOADED,
-    onRetrySavedTrips: () -> Unit = {}
+    onRetrySavedTrips: () -> Unit = {},
+    onReturnToMonitoring: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
@@ -245,7 +246,32 @@ fun SettingsScreen(
             }
         } else if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(stringResource(com.jefflabonte.versa_hud.R.string.saved_trips_empty), color = HudMuted)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) {
+                    Text(
+                        stringResource(com.jefflabonte.versa_hud.R.string.saved_trips_empty),
+                        color = HudMuted
+                    )
+                    Text(
+                        text = stringResource(
+                            com.jefflabonte.versa_hud.R.string.saved_trips_empty_guidance
+                        ),
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = colors.onBackground
+                    )
+                    Button(
+                        onClick = onReturnToMonitoring,
+                        modifier = Modifier.padding(top = 16.dp)
+                    ) {
+                        Text(
+                            stringResource(
+                                com.jefflabonte.versa_hud.R.string.saved_trips_return_to_monitoring
+                            )
+                        )
+                    }
+                }
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {

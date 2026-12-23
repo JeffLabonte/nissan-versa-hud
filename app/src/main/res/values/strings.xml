@@ -55,6 +55,8 @@
     <string name="offline_device">Device: %1$s</string>
     <string name="saved_trips">Saved Trips</string>
     <string name="saved_trips_empty">No saved trips found</string>
+    <string name="saved_trips_empty_guidance">Completed drives are saved automatically. Return to monitoring to start a drive.</string>
+    <string name="saved_trips_return_to_monitoring">Return to monitoring</string>
     <string name="saved_trips_loading">Loading saved trips…</string>
     <string name="saved_trips_load_failed">Saved trips could not be loaded.</string>
     <string name="fuel_tank_capacity">Fuel tank capacity</string>
