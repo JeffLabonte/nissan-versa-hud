@@ -1,6 +1,7 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -9,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.ConnectionStatus
 import com.jefflabonte.versa_hud.DashboardContext
 import com.jefflabonte.versa_hud.domain.model.TripData
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,15 +73,26 @@ class DashboardScreenTest {
     }
 
     @Test
-    fun tapAnywhereTogglesNavigation() {
+    fun navigationButtonTogglesNavigation() {
         var toggled = false
         composeRule.setContent {
             DashboardScreen(context = connectedContext, onToggleNav = { toggled = true })
         }
 
-        composeRule.onNodeWithText("km/h").performClick()
+        composeRule.onNodeWithContentDescription("Show or hide navigation menu").performClick()
         composeRule.waitUntil { toggled }
         assertTrue(toggled)
+    }
+
+    @Test
+    fun metricContentIsNotNavigationToggle() {
+        var toggled = false
+        composeRule.setContent {
+            DashboardScreen(context = connectedContext, onToggleNav = { toggled = true })
+        }
+
+        composeRule.onNodeWithText("88").assertHasNoClickAction()
+        assertFalse(toggled)
     }
 
     @Test
@@ -90,7 +103,7 @@ class DashboardScreenTest {
         }
 
         composeRule.onNodeWithContentDescription("Connection status: STALE").assertIsDisplayed()
-        composeRule.onNodeWithText("--").assertIsDisplayed()
+        composeRule.onNodeWithText("DATA UNAVAILABLE", substring = true).assertIsDisplayed()
     }
 
     @Test

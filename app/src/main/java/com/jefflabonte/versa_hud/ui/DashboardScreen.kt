@@ -1,8 +1,6 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -128,8 +128,8 @@ fun DashboardScreen(
 }
 
 /**
- * Stateless HUD dashboard. The full-screen tap area toggles the navigation
- * suite (48dp+ touch target: the whole screen).
+ * Stateless HUD dashboard. Navigation is toggled by a dedicated control so
+ * metric content remains independently accessible.
  */
 @Composable
 private fun DashboardContent(
@@ -159,15 +159,7 @@ private fun DashboardContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onToggleNav
-            )
-            .semantics {
-                contentDescription = navigationDescription
-            },
+            .background(colors.background),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -176,6 +168,18 @@ private fun DashboardContent(
                 .padding(top = 16.dp, end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            IconButton(
+                onClick = onToggleNav,
+                modifier = Modifier.semantics {
+                    contentDescription = navigationDescription
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Menu,
+                    contentDescription = null,
+                    tint = colors.onBackground
+                )
+            }
             Icon(
                 imageVector = Icons.Default.Bluetooth,
                 contentDescription = connectionDescription,

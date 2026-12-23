@@ -14,7 +14,7 @@
     <string name="bluetooth_no_paired_devices">No paired OBD-II devices found.</string>
     <string name="bluetooth_stop_connection">Stop Connection</string>
     <string name="bluetooth_connect_to_device">Connect to %1$s at %2$s</string>
-    <string name="dashboard_toggle_navigation">Dashboard. Tap anywhere to toggle navigation menu.</string>
+    <string name="dashboard_toggle_navigation">Show or hide navigation menu</string>
     <string name="dashboard_current_speed">Current speed %1$s kilometers per hour</string>
     <string name="dashboard_speed_unit">km/h</string>
     <string name="dashboard_latency">Latency: %1$s</string>
