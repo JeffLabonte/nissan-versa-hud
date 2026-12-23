@@ -36,6 +36,12 @@ SpeedScreen(uiState.currentSpeed)
   - `Modifier.padding(16.dp)`: Adds spacing.
   - `Modifier.graphicsLayer(rotationZ = 90f)`: Used in Open Car HUD to rotate the UI for landscape/HUD reflection use.
 
+## Current Dashboard
+The dashboard currently displays the live speed, connection status, OBD latency, and trip
+metrics: fuel level, distance, elapsed time, average speed, and fuel used. Coolant temperature
+and real-time fuel rate are not dashboard features; coolant temperature is shown with trip
+summary information, and fuel rate supports trip fuel calculations.
+
 ## Side Effects (`LaunchedEffect`)
 Sometimes you need to do something that *isn't* just drawing UI, like starting a timer or changing the system brightness.
 - **Python equivalent**: A `threading.Timer` or an event loop callback.
@@ -45,5 +51,8 @@ In Open Car HUD, we use this to:
 1.  Automatically hide the navigation suite after 3 seconds on the dashboard.
     The dashboard keeps a persistent, labelled menu button visible so the
     navigation can always be restored without tapping the metric display.
-2.  Dim the screen when the car is off (Dormant mode).
-3.  Transition to the Summary screen when the car stops.
+2.  Transition to the Summary screen when the car stops.
+
+An active trip summary is persisted once to Room when the trip ends, including when an
+unexpected link loss finalizes the trip. The link-loss path enters OFFLINE and retries the
+saved device every three seconds; manual cancellation stops that retry loop.
