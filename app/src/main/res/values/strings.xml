@@ -57,6 +57,9 @@
     <string name="fuel_tank_capacity_label">Capacity (litres)</string>
     <string name="fuel_tank_capacity_help">Used only when fuel-rate telemetry is unavailable. Leave blank to disable.</string>
     <string name="fuel_tank_capacity_invalid">Enter a positive capacity or leave blank.</string>
+    <string name="fuel_tank_capacity_save_failed">Fuel tank capacity was not saved. Enter a positive capacity or leave blank.</string>
+    <string name="fuel_tank_capacity_saved">Fuel tank capacity saved.</string>
+    <string name="fuel_tank_capacity_removed">Fuel tank capacity removed.</string>
     <string name="trip_distance">Distance</string>
     <string name="trip_fuel">Fuel</string>
     <string name="trip_coolant">Coolant</string>

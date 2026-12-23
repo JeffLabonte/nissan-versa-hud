@@ -39,6 +39,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,22 +65,46 @@ fun SettingsScreen(
     var capacityText by remember {
         mutableStateOf(fuelTankCapacityLiters?.toString().orEmpty())
     }
+    var committedCapacityText by remember {
+        mutableStateOf(fuelTankCapacityLiters?.toString().orEmpty())
+    }
     var isEditing by remember { mutableStateOf(false) }
+    var capacityFeedback by remember { mutableStateOf<String?>(null) }
+    val invalidCapacityMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_invalid
+    )
+    val failedCapacityMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_save_failed
+    )
+    val savedCapacityMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_saved
+    )
+    val removedCapacityMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.fuel_tank_capacity_removed
+    )
 
     LaunchedEffect(fuelTankCapacityLiters) {
         if (!isEditing) {
-            capacityText = fuelTankCapacityLiters?.toString().orEmpty()
+            val value = fuelTankCapacityLiters?.toString().orEmpty()
+            capacityText = value
+            committedCapacityText = value
         }
     }
 
     fun commitCapacity() {
-        if (capacityText.isBlank()) {
-            onFuelTankCapacityChanged(null)
-        } else {
-            capacityText.toDoubleOrNull()
-                ?.takeIf { it.isFinite() && it > 0.0 }
-                ?.let(onFuelTankCapacityChanged)
+        if (capacityText == committedCapacityText) return
+
+        val capacity = capacityText.toDoubleOrNull()
+        if (capacityText.isNotBlank() &&
+            (capacity == null || !capacity.isFinite() || capacity <= 0.0)
+        ) {
+            capacityFeedback = failedCapacityMessage
+            return
         }
+
+        onFuelTankCapacityChanged(capacity?.takeIf { it > 0.0 })
+        committedCapacityText = capacityText
+        capacityFeedback = if (capacityText.isBlank()) removedCapacityMessage else savedCapacityMessage
     }
 
     Column(
@@ -102,6 +129,7 @@ fun SettingsScreen(
             value = capacityText,
             onValueChange = { value ->
                 capacityText = value
+                capacityFeedback = null
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -143,6 +171,21 @@ fun SettingsScreen(
                 )
             }
         )
+        capacityFeedback?.let { feedback ->
+            Text(
+                text = feedback,
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Polite
+                },
+                color = if (capacityText.isNotBlank() &&
+                    (capacityText.toDoubleOrNull()?.let { it <= 0.0 || !it.isFinite() } != false)
+                ) {
+                    colors.error
+                } else {
+                    colors.primary
+                }
+            )
+        }
         Spacer(Modifier.height(16.dp))
 
         if (savedTrips.isEmpty()) {

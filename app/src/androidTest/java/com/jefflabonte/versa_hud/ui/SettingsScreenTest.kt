@@ -1,13 +1,15 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.domain.model.TripData
 import org.junit.Assert.assertEquals
@@ -77,5 +79,65 @@ class SettingsScreenTest {
 
         field.performImeAction()
         assertEquals(listOf(42.0), savedValues)
+        composeRule.onNodeWithText("Fuel tank capacity saved.").assertIsDisplayed()
+    }
+
+    @Test
+    fun invalidCapacityRetainsInputAndShowsFeedbackWithoutSaving() {
+        val savedValues = mutableListOf<Double?>()
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                onFuelTankCapacityChanged = { savedValues += it }
+            )
+        }
+
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextInput("not-a-number")
+        field.performImeAction()
+
+        field.assertTextContains("not-a-number")
+        composeRule.onNodeWithText(
+            "Fuel tank capacity was not saved. Enter a positive capacity or leave blank."
+        ).assertIsDisplayed()
+        assertEquals(emptyList<Double?>(), savedValues)
+    }
+
+    @Test
+    fun capacitySavesOnlyOnceWhenImeDoneAlsoClearsFocus() {
+        val savedValues = mutableListOf<Double?>()
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                onFuelTankCapacityChanged = { savedValues += it }
+            )
+        }
+
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextInput("42")
+        field.performImeAction()
+
+        assertEquals(listOf(42.0), savedValues)
+    }
+
+    @Test
+    fun blankCapacityRemovesSavedValue() {
+        val savedValues = mutableListOf<Double?>()
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                fuelTankCapacityLiters = 42.0,
+                onFuelTankCapacityChanged = { savedValues += it }
+            )
+        }
+
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextClearance()
+        field.performImeAction()
+
+        assertEquals(listOf(null), savedValues)
     }
 }
