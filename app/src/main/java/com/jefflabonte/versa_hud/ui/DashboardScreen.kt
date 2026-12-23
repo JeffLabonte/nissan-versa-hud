@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,7 +54,11 @@ private const val TRIP_TIME_TICK_MS = 1000L
  * visible, then delegates to the stateless [DashboardContent].
  */
 @Composable
-fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
+fun DashboardScreen(
+    context: DashboardContext,
+    onToggleNav: () -> Unit,
+    onRecover: () -> Unit = {}
+) {
     var tripTimeNowMillis by remember { mutableLongStateOf(context.lastUpdateMillis) }
 
     val isLive = context.connectionStatus == ConnectionStatus.CONNECTED
@@ -115,7 +120,10 @@ fun DashboardScreen(context: DashboardContext, onToggleNav: () -> Unit) {
             fuelLevelPercent = context.tripData.fuelLevelCurrent
         ),
         statusColor = statusColor,
-        onToggleNav = onToggleNav
+        onToggleNav = onToggleNav,
+        onRecover = onRecover,
+        staleAgeSeconds = ((System.currentTimeMillis() - context.lastUpdateMillis)
+            .coerceAtLeast(0L) / 1000L)
     )
 }
 
@@ -131,7 +139,9 @@ private fun DashboardContent(
     connectionDescription: String,
     tripMetrics: TripMetrics,
     statusColor: Color,
-    onToggleNav: () -> Unit
+    onToggleNav: () -> Unit,
+    onRecover: () -> Unit,
+    staleAgeSeconds: Long
 ) {
     val colors = MaterialTheme.colorScheme
     val navigationDescription = stringResource(
@@ -140,6 +150,10 @@ private fun DashboardContent(
     val speedDescription = stringResource(
         com.jefflabonte.versa_hud.R.string.dashboard_current_speed,
         speedText
+    )
+    val staleMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.dashboard_stale_message,
+        staleAgeSeconds
     )
 
     Box(
@@ -179,15 +193,29 @@ private fun DashboardContent(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = speedText,
-                fontSize = 116.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
-                modifier = Modifier.semantics {
-                    contentDescription = speedDescription
+            if (statusColor == ConnectionGray) {
+                Text(
+                    text = staleMessage,
+                    color = colors.onBackground,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics {
+                        contentDescription = staleMessage
+                    }
+                )
+                Button(onClick = onRecover) {
+                    Text(stringResource(com.jefflabonte.versa_hud.R.string.dashboard_reconnect))
                 }
-            )
+            } else {
+                Text(
+                    text = speedText,
+                    fontSize = 116.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onBackground,
+                    modifier = Modifier.semantics {
+                        contentDescription = speedDescription
+                    }
+                )
+            }
             Text(
                 text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_speed_unit),
                 fontSize = 24.sp,

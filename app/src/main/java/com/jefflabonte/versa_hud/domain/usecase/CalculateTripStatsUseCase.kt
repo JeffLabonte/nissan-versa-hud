@@ -63,22 +63,50 @@ class CalculateTripStatsUseCase @Inject constructor() {
                     val fuel = if (fuelRateLph.isFinite() && fuelRateLph > 0.0) {
                         fuelRateLph * dtHours
                     } else {
-                        val previousLevel = currentState.fuelLevelCurrent
+                        val startLevel = currentState.fuelLevelStart
                         val currentLevel = metrics.fuelLevel
-                        if (
+                        val fallbackConsumed = if (
                             fuelTankCapacityLiters != null &&
                             fuelTankCapacityLiters.isFinite() &&
                             fuelTankCapacityLiters > 0.0 &&
-                            previousLevel != null &&
+                            startLevel != null &&
                             currentLevel != null &&
-                            previousLevel in 0f..100f &&
+                            startLevel in 0f..100f &&
                             currentLevel in 0f..100f &&
-                            previousLevel > currentLevel
+                            startLevel > currentLevel
                         ) {
-                            (previousLevel - currentLevel) / 100.0 * fuelTankCapacityLiters
+                            (startLevel - currentLevel) / 100.0 * fuelTankCapacityLiters
                         } else {
                             0.0
                         }
+
+                        // Fuel level is a trip-wide fallback. Do not add it repeatedly
+                        // or transient gauge changes will inflate the total.
+                        val previousFallback = if (
+                            fuelTankCapacityLiters != null &&
+                            fuelTankCapacityLiters.isFinite() &&
+                            fuelTankCapacityLiters > 0.0 &&
+                            currentState.fuelLevelStart != null &&
+                            currentState.fuelLevelCurrent != null &&
+                            currentState.fuelLevelStart in 0f..100f &&
+                            currentState.fuelLevelCurrent in 0f..100f &&
+                            currentState.fuelLevelStart > currentState.fuelLevelCurrent
+                        ) {
+                            (currentState.fuelLevelStart - currentState.fuelLevelCurrent) /
+                                100.0 * fuelTankCapacityLiters
+                        } else {
+                            0.0
+                        }
+                        val fallbackTotal = if (
+                            kotlin.math.abs(
+                                currentState.fuelConsumedLiters - previousFallback
+                            ) < 0.000001
+                        ) {
+                            fallbackConsumed
+                        } else {
+                            maxOf(currentState.fuelConsumedLiters, fallbackConsumed)
+                        }
+                        fallbackTotal - currentState.fuelConsumedLiters
                     }
                     currentState.copy(
                         distanceKm = currentState.distanceKm + distance,

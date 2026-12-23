@@ -20,6 +20,8 @@
     <string name="dashboard_latency">Latency: %1$s</string>
     <string name="dashboard_connection_description">Connection status: %1$s</string>
     <string name="dashboard_latency_description">Response latency: %1$s</string>
+    <string name="dashboard_stale_message">DATA UNAVAILABLE - telemetry has not updated for %1$d seconds.</string>
+    <string name="dashboard_reconnect">Reconnect</string>
     <string name="dashboard_distance">Distance: %1$s km</string>
     <string name="dashboard_elapsed_time">Time: %1$s</string>
     <string name="dashboard_average_speed">Average: %1$s km/h</string>

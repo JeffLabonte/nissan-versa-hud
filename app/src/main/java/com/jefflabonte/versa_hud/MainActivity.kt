@@ -220,7 +220,8 @@ fun VersahudApp(
                             connectedDeviceName = uiState.connectedDeviceName,
                             tripData = uiState.tripData
                         ),
-                        onToggleNav = { viewModel.toggleNav() }
+                        onToggleNav = { viewModel.toggleNav() },
+                        onRecover = { viewModel.setDestination(AppDestinations.CONNECT) }
                     )
                     AppDestinations.CONNECT -> {
                         if (uiState.permissionsGranted) {

@@ -305,6 +305,9 @@ class BluetoothObdRepositoryTest {
 
             socket.respond("010D", "410D3C\rATZ\r010C")
             socket.respond("010C", "NO DATA")
+            socket.respond("012F", "NO DATA")
+            socket.respond("0105", "NO DATA")
+            socket.respond("015E", "NO DATA")
             repository.startMonitoring(intervalMs = 1000L)
             advanceTimeBy(500L)
 

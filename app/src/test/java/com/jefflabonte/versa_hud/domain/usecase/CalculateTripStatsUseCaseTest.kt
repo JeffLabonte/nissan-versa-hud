@@ -136,6 +136,7 @@ class CalculateTripStatsUseCaseTest {
     fun `falls back to positive fuel level decrease with configured capacity`() {
         val initialTrip = TripData(
             isInitialized = true,
+            fuelLevelStart = 80f,
             fuelLevelCurrent = 80f,
             startTimeMillis = 1000L,
             lastKnownTimestamp = 2000L
@@ -157,6 +158,7 @@ class CalculateTripStatsUseCaseTest {
     fun `fuel level fallback ignores increases and unchanged levels`() {
         val initialTrip = TripData(
             isInitialized = true,
+            fuelLevelStart = 80f,
             fuelLevelCurrent = 80f,
             startTimeMillis = 1000L
         )
@@ -180,6 +182,58 @@ class CalculateTripStatsUseCaseTest {
 
         assertEquals(0.0, unchanged.tripData.fuelConsumedLiters, 0.001)
         assertEquals(0.0, increased.tripData.fuelConsumedLiters, 0.001)
+    }
+
+    @Test
+    fun `clock rollback does not subtract distance or fuel`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            startTimeMillis = 10_000L,
+            lastKnownTimestamp = 10_000L,
+            fuelConsumedLiters = 1.0
+        )
+
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, speed = 80, fuelRate = 10.0),
+            currentState = initialTrip,
+            lastUpdateMillis = 10_000L,
+            now = 9_000L,
+            isCarOn = true
+        )
+
+        assertEquals(0.0, result.tripData.distanceKm, 0.001)
+        assertEquals(1.0, result.tripData.fuelConsumedLiters, 0.001)
+    }
+
+    @Test
+    fun `fuel level fallback uses net trip decrease instead of summing transient decreases`() {
+        val initialTrip = TripData(
+            isInitialized = true,
+            fuelLevelStart = 80f,
+            fuelLevelCurrent = 80f,
+            startTimeMillis = 1000L,
+            lastKnownTimestamp = 2000L
+        )
+
+        val first = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, fuelLevel = 78f),
+            currentState = initialTrip,
+            lastUpdateMillis = 2000L,
+            now = 3000L,
+            isCarOn = true,
+            fuelTankCapacityLiters = 50.0
+        ).tripData
+
+        val result = useCase.calculateNextTripState(
+            metrics = ObdMetrics(rpm = 2000, fuelLevel = 79f),
+            currentState = first,
+            lastUpdateMillis = 3000L,
+            now = 4000L,
+            isCarOn = true,
+            fuelTankCapacityLiters = 50.0
+        )
+
+        assertEquals(0.5, result.tripData.fuelConsumedLiters, 0.001)
     }
 
     @Test

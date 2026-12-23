@@ -13,6 +13,7 @@ import com.jefflabonte.versa_hud.domain.usecase.GetObdMetricsUseCase
 import com.jefflabonte.versa_hud.domain.usecase.ManageConnectionUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.slot
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -213,6 +214,25 @@ class VersahudViewModelTest {
             }
             coVerify(exactly = 1) { tripRepository.insertTrip(any()) }
         }
+
+    @Test
+    fun `engine-off persistence uses finalized trip state`() = runTest(testDispatcher) {
+        val savedTrip = slot<TripData>()
+        coEvery { manageConnectionUseCase.isConnected() } returns true
+
+        metricsFlow.value = ObdMetrics(rpm = 1000, speed = 0)
+        advanceUntilIdle()
+        testNowMillis += 1000L
+        metricsFlow.value = ObdMetrics(rpm = 2000, speed = 3600, fuelRate = 10.0)
+        advanceUntilIdle()
+        testNowMillis += 1000L
+        metricsFlow.value = ObdMetrics(rpm = 0, speed = 0)
+        advanceUntilIdle()
+
+        coVerify { tripRepository.insertTrip(capture(savedTrip)) }
+        assertEquals(testNowMillis, savedTrip.captured.endTimeMillis)
+        assertTrue(savedTrip.captured.distanceKm > 0.0)
+    }
 
     @Test
     fun `mid-trip link loss finalizes partial trip, goes OFFLINE and auto-reconnects`() =

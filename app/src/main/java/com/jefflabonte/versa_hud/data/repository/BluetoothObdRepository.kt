@@ -151,11 +151,7 @@ class BluetoothObdRepository @Inject constructor(
     private suspend fun <T> runCommand(block: suspend () -> T?): T? = withContext(ioDispatcher) {
         if (!isConnected()) return@withContext null
         socketMutex.withLock {
-            try {
-                block()
-            } catch (e: IOException) {
-                null
-            }
+            block()
         }
     }
 
@@ -165,12 +161,8 @@ class BluetoothObdRepository @Inject constructor(
      */
     private fun sendCommandLocked(command: String): String {
         val activeSocket = socket ?: return ""
-        return try {
-            activeSocket.write((command + "\r").toByteArray())
-            readResponse(activeSocket)
-        } catch (e: IOException) {
-            ""
-        }
+        activeSocket.write((command + "\r").toByteArray())
+        return readResponse(activeSocket)
     }
 
     /**
@@ -181,6 +173,7 @@ class BluetoothObdRepository @Inject constructor(
     private fun readResponse(activeSocket: ObdSocket): String {
         val startTime = System.currentTimeMillis()
         val response = StringBuilder()
+        var promptSeen = false
 
         try {
             while (System.currentTimeMillis() - startTime < READ_TIMEOUT_MS) {
@@ -188,16 +181,22 @@ class BluetoothObdRepository @Inject constructor(
                     val byte = activeSocket.read()
                     if (byte == -1) break
                     val c = byte.toChar()
-                    if (c == '>') break
+                    if (c == '>') {
+                        promptSeen = true
+                        break
+                    }
                     if (response.length >= MAX_RESPONSE_LENGTH) return ""
                     response.append(c)
                 } else {
                     Thread.sleep(POLL_INTERVAL_MS)
                 }
             }
+            if (!promptSeen) {
+                throw IOException("OBD response prompt missing")
+            }
             return response.toString().trim()
         } catch (e: IOException) {
-            return ""
+            throw e
         }
     }
 

@@ -58,6 +58,7 @@ class VersahudViewModel @Inject constructor(
 
     private var connectionJob: Job? = null
     private var reconnectJob: Job? = null
+    private var connectionAttempt = 0L
     private val connectionMutex = Mutex()
     private val tripSaveMutex = Mutex()
 
@@ -93,15 +94,18 @@ class VersahudViewModel @Inject constructor(
             if (metrics != null) {
                 calculateState(metrics, now)
             } else {
-                _uiState.update { state ->
-                    state.copy(
-                        connectionStatus = when {
-                            !manageConnectionUseCase.isConnected() -> onLinkLost(state, now)
-                            state.connectionStatus == ConnectionStatus.CONNECTING -> ConnectionStatus.CONNECTING
-                            (now - state.lastUpdateMillis) > STALE_TIMEOUT_MS -> ConnectionStatus.STALE
-                            else -> state.connectionStatus
-                        }
-                    )
+                if (!manageConnectionUseCase.isConnected()) {
+                    handleLinkLoss(now)
+                } else {
+                    _uiState.update { state ->
+                        state.copy(
+                            connectionStatus = when {
+                                state.connectionStatus == ConnectionStatus.CONNECTING -> ConnectionStatus.CONNECTING
+                                (now - state.lastUpdateMillis) > STALE_TIMEOUT_MS -> ConnectionStatus.STALE
+                                else -> state.connectionStatus
+                            }
+                        )
+                    }
                 }
             }
         }.launchIn(viewModelScope)
@@ -154,11 +158,15 @@ class VersahudViewModel @Inject constructor(
 
     fun connectToDevice(device: BluetoothDevice) {
         Log.i(TAG, "Connecting to device")
+        val previousConnectionJob = connectionJob
+        previousConnectionJob?.cancel()
         reconnectJob?.cancel()
         reconnectJob = null
+        val attempt = ++connectionAttempt
         connectionJob = viewModelScope.launch {
+            previousConnectionJob?.join()
             _uiState.update { it.copy(connectionStatus = ConnectionStatus.CONNECTING) }
-            establishConnection(device)
+            establishConnection(device, attempt)
         }
     }
 
@@ -168,7 +176,8 @@ class VersahudViewModel @Inject constructor(
         connectToDevice(real)
     }
 
-    private suspend fun establishConnection(device: BluetoothDevice) {
+    private suspend fun establishConnection(device: BluetoothDevice, attempt: Long) {
+        if (attempt != connectionAttempt) return
         _uiState.update {
             it.copy(
                 connectionStatus = ConnectionStatus.CONNECTING,
@@ -180,6 +189,7 @@ class VersahudViewModel @Inject constructor(
         val result = connectionMutex.withLock {
             manageConnectionUseCase.connect(device)
         }
+        if (attempt != connectionAttempt) return
         if (result.isSuccess) {
             Log.i(TAG, "Connection successful")
             getObdMetricsUseCase.startMonitoring()
@@ -205,12 +215,13 @@ class VersahudViewModel @Inject constructor(
 
     /** User-initiated stop of any connect/reconnect attempt. */
     fun cancelReconnect() {
+        connectionAttempt++
         connectionJob?.cancel()
         connectionJob = null
         reconnectJob?.cancel()
         reconnectJob = null
         // Canceling mid-trip finalizes the partial trip so totals are not lost.
-        finalizeTripOnLinkLoss(timeProvider.nowMillis())
+        handleLinkLoss(timeProvider.nowMillis(), startReconnect = false)
         viewModelScope.launch {
             manageConnectionUseCase.close()
         }
@@ -259,14 +270,26 @@ class VersahudViewModel @Inject constructor(
      * Policy for when the physical link is down. An active (unfinalized) trip
      * transitions to OFFLINE with auto-reconnect; otherwise plain DISCONNECTED.
      */
-    private fun onLinkLost(state: VersahudUiState, now: Long): ConnectionStatus {
-        val tripActive = state.tripData.isInitialized && state.tripData.endTimeMillis == null
-        return if (tripActive) {
-            finalizeTripOnLinkLoss(now)
-            startReconnectLoop()
-            ConnectionStatus.OFFLINE
-        } else {
-            ConnectionStatus.DISCONNECTED
+    private fun handleLinkLoss(now: Long, startReconnect: Boolean = true) {
+        while (true) {
+            val current = _uiState.value
+            val tripActive = current.tripData.isInitialized && current.tripData.endTimeMillis == null
+            val next = if (tripActive) {
+                current.copy(
+                    connectionStatus = ConnectionStatus.OFFLINE,
+                    isCarOn = false,
+                    tripData = current.tripData.copy(endTimeMillis = now)
+                )
+            } else {
+                current.copy(connectionStatus = ConnectionStatus.DISCONNECTED)
+            }
+            if (_uiState.compareAndSet(current, next)) {
+                if (tripActive) {
+                    saveTripSummary(next.tripData)
+                    if (startReconnect) startReconnectLoop()
+                }
+                return
+            }
         }
     }
 
@@ -295,14 +318,14 @@ class VersahudViewModel @Inject constructor(
      * - never-initialized or zero-distance trips are never written (no garbage rows),
      * - the same trip cannot be saved twice (END transition + disconnect fallback).
      */
-    fun saveTripSummary() {
+    fun saveTripSummary(trip: TripData? = null) {
         viewModelScope.launch {
             tripSaveMutex.withLock {
-                val trip = _uiState.value.tripData
-                if (!trip.isInitialized || tripSaved) return@withLock
-                if (trip.distanceKm <= 0.0 && trip.fuelConsumedLiters <= 0.0) return@withLock
+                val tripToSave = trip ?: _uiState.value.tripData
+                if (!tripToSave.isInitialized || tripSaved) return@withLock
+                if (tripToSave.distanceKm <= 0.0 && tripToSave.fuelConsumedLiters <= 0.0) return@withLock
 
-                tripRepository.insertTrip(trip)
+                tripRepository.insertTrip(tripToSave)
                 tripSaved = true
                 Log.i(TAG, "Trip summary saved")
             }
@@ -321,16 +344,6 @@ class VersahudViewModel @Inject constructor(
      * Finalizes the active trip (sets endTime, marks the engine "off" so the next
      * engine-on event starts a fresh trip) and persists the partial totals.
      */
-    private fun finalizeTripOnLinkLoss(now: Long) {
-        _uiState.update { state ->
-            state.copy(
-                isCarOn = false,
-                tripData = state.tripData.copy(endTimeMillis = state.tripData.endTimeMillis ?: now)
-            )
-        }
-        saveTripSummary()
-    }
-
     private fun calculateState(metrics: ObdMetrics, now: Long) {
         val currentState = _uiState.value
         val result = calculateTripStatsUseCase.calculateNextTripState(
@@ -349,7 +362,7 @@ class VersahudViewModel @Inject constructor(
             }
             TripTransition.ENDED -> {
                 Log.i(TAG, "Trip ended")
-                saveTripSummary()
+                saveTripSummary(result.tripData)
             }
             null -> Unit
         }
@@ -358,8 +371,11 @@ class VersahudViewModel @Inject constructor(
         // the emission, so STALE is only derived from a link up + empty payloads.
         val hasData = metrics.speed != null || metrics.rpm != null
         val physicallyConnected = manageConnectionUseCase.isConnected()
+        if (!physicallyConnected) {
+            handleLinkLoss(now)
+            return
+        }
         val status = when {
-            !physicallyConnected -> onLinkLost(currentState, now)
             hasData -> ConnectionStatus.CONNECTED
             else -> ConnectionStatus.STALE
         }
