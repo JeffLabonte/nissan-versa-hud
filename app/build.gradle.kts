@@ -12,7 +12,7 @@ jacoco {
 
 android {
     namespace = "com.jefflabonte.versa_hud"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.jefflabonte.versa_hud"
