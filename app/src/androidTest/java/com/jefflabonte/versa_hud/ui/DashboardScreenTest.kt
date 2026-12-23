@@ -1,11 +1,16 @@
 package com.jefflabonte.versa_hud.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.ConnectionStatus
 import com.jefflabonte.versa_hud.DashboardContext
@@ -104,6 +109,34 @@ class DashboardScreenTest {
 
         composeRule.onNodeWithContentDescription("Connection status: STALE").assertIsDisplayed()
         composeRule.onNodeWithText("DATA UNAVAILABLE", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun compactLayoutKeepsDashboardMetricsVisible() {
+        composeRule.setContent {
+            DashboardScreen(
+                context = connectedContext,
+                onToggleNav = {},
+                modifier = androidx.compose.ui.Modifier.size(240.dp, 320.dp)
+            )
+        }
+
+        composeRule.onNodeWithText("88").assertIsDisplayed()
+        composeRule.onNodeWithText("Distance:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel used:", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun largeFontScaleKeepsDashboardMetricsVisible() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                DashboardScreen(context = connectedContext, onToggleNav = {})
+            }
+        }
+
+        composeRule.onNodeWithText("88").assertIsDisplayed()
+        composeRule.onNodeWithText("Average:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel level:", substring = true).assertIsDisplayed()
     }
 
     @Test

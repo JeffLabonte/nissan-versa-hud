@@ -13,6 +13,13 @@ enum class ConnectionStatus {
     OFFLINE     // Unexpected link loss during an active trip; auto-reconnecting
 }
 
+enum class ConnectionFailure {
+    PAIRING,
+    TIMEOUT,
+    ADAPTER,
+    UNKNOWN
+}
+
 /**
  * UI-facing model for a paired Bluetooth device. Keeps framework types
  * (BluetoothDevice) out of the composable layer.
@@ -35,6 +42,7 @@ data class VersahudUiState(
     val showNav: Boolean = true,
     val currentSpeed: Int? = null,
     val atzInfo: String = "Not Connected",
+    val connectionFailure: ConnectionFailure? = null,
     val lastUpdateMillis: Long = System.currentTimeMillis(),
     val obdProtocolLatencyMs: Long? = null,
     val connectedDeviceName: String? = null,

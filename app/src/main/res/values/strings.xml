@@ -13,6 +13,12 @@
     <string name="bluetooth_disabled">Bluetooth is turned off. Enable it to select an OBD-II device.</string>
     <string name="bluetooth_no_paired_devices">No paired OBD-II devices found.</string>
     <string name="bluetooth_stop_connection">Stop Connection</string>
+    <string name="bluetooth_refresh_devices">Refresh devices</string>
+    <string name="bluetooth_retry">Retry</string>
+    <string name="bluetooth_failure_pairing">Pair this adapter in Bluetooth settings, grant permissions, then try again.</string>
+    <string name="bluetooth_failure_timeout">The adapter did not respond in time. Check that it is powered on and try again.</string>
+    <string name="bluetooth_failure_adapter">The adapter could not be reached. Check its power and Bluetooth connection, then try again.</string>
+    <string name="bluetooth_failure_unknown">We could not connect to this adapter. Check the adapter and try again.</string>
     <string name="bluetooth_connect_to_device">Connect to %1$s at %2$s</string>
     <string name="dashboard_toggle_navigation">Show or hide navigation menu</string>
     <string name="dashboard_current_speed">Current speed %1$s kilometers per hour</string>

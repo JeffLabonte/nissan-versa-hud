@@ -229,6 +229,9 @@ fun VersahudApp(
                                 pairedDevices = uiState.pairedDevices,
                                 onDeviceSelected = { viewModel.connectToDeviceUi(it) },
                                 onCancel = { viewModel.cancelReconnect() },
+                                onRetry = { viewModel.retryConnection() },
+                                onRefreshDevices = { viewModel.refreshPairedDevices() },
+                                connectionFailure = uiState.connectionFailure,
                                 status = uiState.atzInfo,
                                 isConnecting = uiState.isConnecting,
                                 isBluetoothEnabled = uiState.bluetoothEnabled

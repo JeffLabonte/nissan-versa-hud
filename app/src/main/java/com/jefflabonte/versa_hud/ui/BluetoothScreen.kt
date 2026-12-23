@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.DeviceUi
+import com.jefflabonte.versa_hud.ConnectionFailure
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +47,9 @@ fun BluetoothScreen(
     pairedDevices: List<DeviceUi>,
     onDeviceSelected: (DeviceUi) -> Unit,
     onCancel: () -> Unit,
+    onRetry: () -> Unit = {},
+    onRefreshDevices: () -> Unit = {},
+    connectionFailure: ConnectionFailure? = null,
     status: String = "",
     isConnecting: Boolean = false,
     isBluetoothEnabled: Boolean = true
@@ -102,7 +106,18 @@ fun BluetoothScreen(
             }
         }
 
-        if (isConnecting || (status.isNotEmpty() && status != "Not Connected")) {
+        Button(
+            onClick = onRefreshDevices,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+        ) {
+            Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_refresh_devices))
+        }
+
+        if (isConnecting || connectionFailure != null ||
+            (status.isNotEmpty() && status != "Not Connected")
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -115,6 +130,32 @@ fun BluetoothScreen(
                         style = MaterialTheme.typography.bodyMedium.copy(color = HudMuted),
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
+                }
+                connectionFailure?.let { failure ->
+                    Text(
+                        text = stringResource(
+                            when (failure) {
+                                ConnectionFailure.PAIRING ->
+                                    com.jefflabonte.versa_hud.R.string.bluetooth_failure_pairing
+                                ConnectionFailure.TIMEOUT ->
+                                    com.jefflabonte.versa_hud.R.string.bluetooth_failure_timeout
+                                ConnectionFailure.ADAPTER ->
+                                    com.jefflabonte.versa_hud.R.string.bluetooth_failure_adapter
+                                ConnectionFailure.UNKNOWN ->
+                                    com.jefflabonte.versa_hud.R.string.bluetooth_failure_unknown
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.error),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_retry))
+                    }
                 }
                 if (isConnecting) {
                     Button(

@@ -3,6 +3,7 @@ package com.jefflabonte.versa_hud.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jefflabonte.versa_hud.ConnectionStatus
@@ -57,7 +60,8 @@ private const val TRIP_TIME_TICK_MS = 1000L
 fun DashboardScreen(
     context: DashboardContext,
     onToggleNav: () -> Unit,
-    onRecover: () -> Unit = {}
+    onRecover: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     var tripTimeNowMillis by remember { mutableLongStateOf(context.lastUpdateMillis) }
 
@@ -123,7 +127,8 @@ fun DashboardScreen(
         onToggleNav = onToggleNav,
         onRecover = onRecover,
         staleAgeSeconds = ((System.currentTimeMillis() - context.lastUpdateMillis)
-            .coerceAtLeast(0L) / 1000L)
+            .coerceAtLeast(0L) / 1000L),
+        modifier = modifier
     )
 }
 
@@ -141,7 +146,8 @@ private fun DashboardContent(
     statusColor: Color,
     onToggleNav: () -> Unit,
     onRecover: () -> Unit,
-    staleAgeSeconds: Long
+    staleAgeSeconds: Long,
+    modifier: Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     val navigationDescription = stringResource(
@@ -156,12 +162,19 @@ private fun DashboardContent(
         staleAgeSeconds
     )
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(colors.background)
+            .then(modifier),
         contentAlignment = Alignment.Center
     ) {
+        val density = LocalDensity.current
+        val speedFontSize = (
+            minOf(maxWidth.value * 0.28f, maxHeight.value * 0.22f) /
+                density.fontScale
+            ).coerceIn(48f, 116f).sp
+
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -212,7 +225,7 @@ private fun DashboardContent(
             } else {
                 Text(
                     text = speedText,
-                    fontSize = 116.sp,
+                    fontSize = speedFontSize,
                     fontWeight = FontWeight.Bold,
                     color = colors.onBackground,
                     modifier = Modifier.semantics {
@@ -262,49 +275,55 @@ private fun TripMetricsContent(metrics: TripMetrics) {
                 style = MaterialTheme.typography.labelSmall,
                 color = HudMuted
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    stringResource(
-                        com.jefflabonte.versa_hud.R.string.dashboard_distance,
-                        String.format(format, "%.2f", metrics.distanceKm)
-                    ),
-                    color = colors.onSurface,
-                    fontSize = 14.sp
-                )
-                Text(
-                    stringResource(
-                        com.jefflabonte.versa_hud.R.string.dashboard_elapsed_time,
-                        formatElapsedTime(metrics.elapsedMillis)
-                    ),
-                    color = colors.onSurface,
-                    fontSize = 14.sp
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    stringResource(
-                        com.jefflabonte.versa_hud.R.string.dashboard_average_speed,
-                        String.format(format, "%.1f", metrics.averageSpeedKmh)
-                    ),
-                    color = colors.onSurface,
-                    fontSize = 14.sp
-                )
-                Text(
-                    stringResource(
-                        com.jefflabonte.versa_hud.R.string.dashboard_fuel_consumed,
-                        String.format(format, "%.2f", metrics.fuelConsumedLiters)
-                    ),
-                    color = colors.onSurface,
-                    fontSize = 14.sp
-                )
-            }
             Text(
                 stringResource(
                     com.jefflabonte.versa_hud.R.string.dashboard_fuel_level,
                     fuelLevel
                 ),
                 color = colors.onSurface,
-                fontSize = 14.sp
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_distance,
+                    String.format(format, "%.2f", metrics.distanceKm)
+                ),
+                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_elapsed_time,
+                    formatElapsedTime(metrics.elapsedMillis)
+                ),
+                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_average_speed,
+                    String.format(format, "%.1f", metrics.averageSpeedKmh)
+                ),
+                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                stringResource(
+                    com.jefflabonte.versa_hud.R.string.dashboard_fuel_consumed,
+                    String.format(format, "%.2f", metrics.fuelConsumedLiters)
+                ),
+                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

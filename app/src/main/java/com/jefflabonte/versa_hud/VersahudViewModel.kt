@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.jefflabonte.versa_hud.di.IoDispatcher
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -64,6 +67,8 @@ class VersahudViewModel @Inject constructor(
 
     /** True once the current trip has been persisted; prevents duplicate rows. */
     private var tripSaved = false
+    private var lastConnectionDevice: BluetoothDevice? = null
+    private var lastConnectionTarget: DeviceUi? = null
 
     init {
         Log.d(TAG, "ViewModel initialized")
@@ -146,7 +151,8 @@ class VersahudViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     bluetoothEnabled = bluetoothEnabled,
-                    pairedDevices = devices
+                    pairedDevices = devices,
+                    connectionFailure = null
                 )
             }
         }
@@ -158,6 +164,11 @@ class VersahudViewModel @Inject constructor(
 
     fun connectToDevice(device: BluetoothDevice) {
         Log.i(TAG, "Connecting to device")
+        lastConnectionDevice = device
+        lastConnectionTarget = DeviceUi(
+            address = device.address,
+            name = bluetoothDeviceSource.displayName(device)
+        )
         val previousConnectionJob = connectionJob
         previousConnectionJob?.cancel()
         reconnectJob?.cancel()
@@ -165,15 +176,47 @@ class VersahudViewModel @Inject constructor(
         val attempt = ++connectionAttempt
         connectionJob = viewModelScope.launch {
             previousConnectionJob?.join()
-            _uiState.update { it.copy(connectionStatus = ConnectionStatus.CONNECTING) }
+            _uiState.update {
+                it.copy(
+                    connectionStatus = ConnectionStatus.CONNECTING,
+                    connectionFailure = null
+                )
+            }
             establishConnection(device, attempt)
         }
     }
 
     /** Bridge for UI selections: resolves the framework device from a [DeviceUi]. */
     fun connectToDeviceUi(device: DeviceUi) {
-        val real = bluetoothDeviceSource.getRemoteDevice(device.address) ?: return
+        lastConnectionTarget = device
+        val real = bluetoothDeviceSource.getRemoteDevice(device.address)
+        if (real == null) {
+            connectionAttempt++
+            connectionJob?.cancel()
+            connectionJob = null
+            reconnectJob?.cancel()
+            reconnectJob = null
+            lastConnectionDevice = null
+            _uiState.update {
+                it.copy(
+                    connectionStatus = ConnectionStatus.DISCONNECTED,
+                    atzInfo = "Not Connected",
+                    connectionFailure = ConnectionFailure.PAIRING
+                )
+            }
+            return
+        }
         connectToDevice(real)
+    }
+
+    private fun classifyConnectionFailure(error: Throwable?): ConnectionFailure = when {
+        error is SocketTimeoutException || error is TimeoutException ||
+            error?.message?.contains("timeout", ignoreCase = true) == true ->
+            ConnectionFailure.TIMEOUT
+        error is SecurityException || error?.message?.contains("permission", ignoreCase = true) == true ->
+            ConnectionFailure.PAIRING
+        error is IOException -> ConnectionFailure.ADAPTER
+        else -> ConnectionFailure.UNKNOWN
     }
 
     private suspend fun establishConnection(device: BluetoothDevice, attempt: Long) {
@@ -197,6 +240,7 @@ class VersahudViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     connectionStatus = ConnectionStatus.CONNECTED,
+                    connectionFailure = null,
                     currentDestination = AppDestinations.DASHBOARD,
                     atzInfo = manageConnectionUseCase.getAtzInfo(),
                     connectedDeviceName = bluetoothDeviceSource.displayName(device) ?: device.address,
@@ -207,9 +251,24 @@ class VersahudViewModel @Inject constructor(
             Log.e(TAG, "Connection failed")
             _uiState.update { it.copy(
                 connectionStatus = ConnectionStatus.DISCONNECTED,
-                atzInfo = "Connection Failed",
+                atzInfo = "Not Connected",
+                connectionFailure = classifyConnectionFailure(result.exceptionOrNull()),
                 connectedDeviceName = null
             ) }
+        }
+    }
+
+    fun retryConnection() {
+        lastConnectionDevice?.let {
+            connectToDevice(it)
+            return
+        }
+        lastConnectionTarget?.let {
+            connectToDeviceUi(it)
+            return
+        }
+        _uiState.update {
+            it.copy(connectionFailure = ConnectionFailure.UNKNOWN)
         }
     }
 

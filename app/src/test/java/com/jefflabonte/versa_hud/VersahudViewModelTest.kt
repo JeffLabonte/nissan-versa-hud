@@ -20,6 +20,7 @@ import io.mockk.verify
 import com.jefflabonte.versa_hud.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.net.SocketTimeoutException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -147,8 +149,8 @@ class VersahudViewModelTest {
         }
 
     @Test
-    fun `failed connect reports DISCONNECTED with failure message`() = runTest(testDispatcher) {
-        coEvery { manageConnectionUseCase.connect(testDevice) } returns Result.failure(Exception("timeout"))
+    fun `failed connect reports DISCONNECTED with safe timeout context`() = runTest(testDispatcher) {
+        coEvery { manageConnectionUseCase.connect(testDevice) } returns Result.failure(SocketTimeoutException())
 
         viewModel.connectToDevice(testDevice)
         advanceUntilIdle()
@@ -156,10 +158,85 @@ class VersahudViewModelTest {
         viewModel.uiState.test {
             val state = awaitItem()
             assertEquals(ConnectionStatus.DISCONNECTED, state.connectionStatus)
-            assertEquals("Connection Failed", state.atzInfo)
+            assertEquals(ConnectionFailure.TIMEOUT, state.connectionFailure)
+            assertEquals("Not Connected", state.atzInfo)
         }
         verify(exactly = 0) { getObdMetricsUseCase.startMonitoring() }
     }
+
+    @Test
+    fun `retry reconnects the last selected device`() = runTest(testDispatcher) {
+        coEvery { manageConnectionUseCase.connect(testDevice) } returnsMany listOf(
+            Result.failure(SocketTimeoutException()),
+            Result.success("OK")
+        )
+
+        viewModel.connectToDevice(testDevice)
+        advanceUntilIdle()
+        viewModel.retryConnection()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { manageConnectionUseCase.connect(testDevice) }
+        assertEquals(ConnectionStatus.CONNECTED, viewModel.uiState.value.connectionStatus)
+        assertNull(viewModel.uiState.value.connectionFailure)
+    }
+
+    @Test
+    fun `unresolvable device reports pairing failure`() = runTest(testDispatcher) {
+        every { bluetoothDeviceSource.getRemoteDevice("missing") } returns null
+
+        viewModel.connectToDeviceUi(DeviceUi(address = "missing", name = "Missing adapter"))
+        advanceUntilIdle()
+
+        assertEquals(ConnectionFailure.PAIRING, viewModel.uiState.value.connectionFailure)
+    }
+
+    @Test
+    fun `retry after pairing failure resolves and connects the attempted device`() =
+        runTest(testDispatcher) {
+            every { bluetoothDeviceSource.getRemoteDevice("missing") } returnsMany listOf(null, testDevice)
+            coEvery { manageConnectionUseCase.connect(testDevice) } returns Result.success("OK")
+
+            viewModel.connectToDeviceUi(DeviceUi(address = "missing", name = "Missing adapter"))
+            advanceUntilIdle()
+            viewModel.retryConnection()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { manageConnectionUseCase.connect(testDevice) }
+            assertEquals(ConnectionStatus.CONNECTED, viewModel.uiState.value.connectionStatus)
+            assertNull(viewModel.uiState.value.connectionFailure)
+        }
+
+    @Test
+    fun `retry without a prior device reports a safe failure`() = runTest(testDispatcher) {
+        viewModel.retryConnection()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { manageConnectionUseCase.connect(any()) }
+        assertEquals(ConnectionFailure.UNKNOWN, viewModel.uiState.value.connectionFailure)
+    }
+
+    @Test
+    fun `unresolvable selection cancels an active connection attempt`() =
+        runTest(testDispatcher) {
+            var cancelled = false
+            coEvery { manageConnectionUseCase.connect(testDevice) } coAnswers {
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled = true
+                }
+            }
+            every { bluetoothDeviceSource.getRemoteDevice("missing") } returns null
+
+            viewModel.connectToDevice(testDevice)
+            advanceUntilIdle()
+            viewModel.connectToDeviceUi(DeviceUi(address = "missing", name = "Missing adapter"))
+            advanceUntilIdle()
+
+            assertTrue(cancelled)
+            assertEquals(ConnectionFailure.PAIRING, viewModel.uiState.value.connectionFailure)
+        }
 
     @Test
     fun `incoming metrics update speed and become CONNECTED`() = runTest(testDispatcher) {

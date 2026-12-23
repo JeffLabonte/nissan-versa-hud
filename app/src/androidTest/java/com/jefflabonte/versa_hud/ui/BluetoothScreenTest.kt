@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.DeviceUi
+import com.jefflabonte.versa_hud.ConnectionFailure
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -96,5 +97,27 @@ class BluetoothScreenTest {
         }
 
         composeRule.onAllNodesWithText("Stop Connection").assertCountEquals(0)
+    }
+
+    @Test
+    fun failedConnectionShowsContextRetryAndRefreshActions() {
+        var retried = false
+        var refreshed = false
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = devices,
+                onDeviceSelected = {},
+                onCancel = {},
+                onRetry = { retried = true },
+                onRefreshDevices = { refreshed = true },
+                connectionFailure = ConnectionFailure.TIMEOUT
+            )
+        }
+
+        composeRule.onNodeWithText("The adapter did not respond in time. Check that it is powered on and try again.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.onNodeWithText("Refresh devices").performClick()
+        composeRule.waitUntil { retried && refreshed }
     }
 }
