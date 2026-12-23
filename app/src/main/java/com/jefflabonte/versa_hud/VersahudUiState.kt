@@ -53,6 +53,8 @@ data class VersahudUiState(
     val lastUpdateMillis: Long = System.currentTimeMillis(),
     val obdProtocolLatencyMs: Long? = null,
     val connectedDeviceName: String? = null,
+    val permissionsChecked: Boolean = false,
+    val startupInitializationComplete: Boolean = false,
     val permissionsGranted: Boolean = false,
     val bluetoothEnabled: Boolean = true,
     val pairedDevices: List<DeviceUi> = emptyList(),
@@ -60,6 +62,8 @@ data class VersahudUiState(
     val pairedDevicesLoadError: Boolean = false,
     val fuelTankCapacityLiters: Double? = null
 ) {
+    val isStartupReady: Boolean
+        get() = permissionsChecked && startupInitializationComplete
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE
     val isConnecting: Boolean get() = connectionStatus == ConnectionStatus.CONNECTING
     val isReconnectRecoveryVisible: Boolean

@@ -106,8 +106,32 @@ class VersahudViewModelTest {
             assertEquals(ConnectionStatus.DISCONNECTED, state.connectionStatus)
             assertNull(state.currentSpeed)
             assertTrue(state.showNav)
+            assertFalse(state.isStartupReady)
         }
     }
+
+    @Test
+    fun `denied permissions complete startup without waiting for device refresh`() =
+        runTest(testDispatcher) {
+            viewModel.onPermissionsResult(false)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.permissionsChecked)
+            assertTrue(viewModel.uiState.value.isStartupReady)
+        }
+
+    @Test
+    fun `startup waits for initial paired device refresh after permissions`() =
+        runTest(testDispatcher) {
+            viewModel.onPermissionsResult(true)
+            assertFalse(viewModel.uiState.value.isStartupReady)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isStartupReady)
+            assertEquals(CollectionLoadStatus.LOADED, viewModel.uiState.value.pairedDevicesLoadStatus)
+
+            viewModel.refreshPairedDevices()
+            assertTrue(viewModel.uiState.value.isStartupReady)
+        }
 
     @Test
     fun `loads and persists fuel tank capacity setting`() = runTest(testDispatcher) {

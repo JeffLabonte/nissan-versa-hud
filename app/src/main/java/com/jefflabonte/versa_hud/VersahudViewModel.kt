@@ -154,7 +154,17 @@ class VersahudViewModel @Inject constructor(
      * Refreshes the paired-device list and attempts to restore the last connection.
      */
     fun onPermissionsResult(granted: Boolean) {
-        _uiState.update { it.copy(permissionsGranted = granted) }
+        _uiState.update {
+            it.copy(
+                permissionsChecked = true,
+                startupInitializationComplete = if (granted) {
+                    it.startupInitializationComplete
+                } else {
+                    true
+                },
+                permissionsGranted = granted
+            )
+        }
         if (!granted) return
 
         refreshPairedDevices()
@@ -194,6 +204,7 @@ class VersahudViewModel @Inject constructor(
                         pairedDevices = devices,
                         pairedDevicesLoadStatus = CollectionLoadStatus.LOADED,
                         pairedDevicesLoadError = false,
+                        startupInitializationComplete = true,
                         connectionFailure = null
                     )
                 }
@@ -202,7 +213,8 @@ class VersahudViewModel @Inject constructor(
                     it.copy(
                         pairedDevices = emptyList(),
                         pairedDevicesLoadStatus = CollectionLoadStatus.ERROR,
-                        pairedDevicesLoadError = true
+                        pairedDevicesLoadError = true,
+                        startupInitializationComplete = true
                     )
                 }
             }
