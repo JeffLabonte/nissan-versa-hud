@@ -12,7 +12,11 @@ jacoco {
 
 android {
     namespace = "com.jefflabonte.versa_hud"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.jefflabonte.versa_hud"
@@ -94,6 +98,7 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.junit.jupiter.api)
