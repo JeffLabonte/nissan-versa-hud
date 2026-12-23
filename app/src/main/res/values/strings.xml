@@ -15,6 +15,9 @@
     <string name="bluetooth_select_device">Select OBD-II Device</string>
     <string name="bluetooth_disabled">Bluetooth is turned off. Enable it to select an OBD-II device.</string>
     <string name="bluetooth_no_paired_devices">No paired OBD-II devices found.</string>
+    <string name="bluetooth_enable_pairing_guidance">Open Bluetooth settings, turn Bluetooth on, and pair your OBD-II adapter.</string>
+    <string name="bluetooth_pairing_guidance">Pair your OBD-II adapter in Bluetooth settings, then return here and refresh the device list.</string>
+    <string name="bluetooth_open_settings">Open Bluetooth settings</string>
     <string name="bluetooth_stop_connection">Stop Connection</string>
     <string name="bluetooth_refresh_devices">Refresh devices</string>
     <string name="bluetooth_retry">Retry</string>

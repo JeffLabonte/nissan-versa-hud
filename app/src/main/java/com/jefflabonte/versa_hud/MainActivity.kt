@@ -258,6 +258,12 @@ fun VersahudApp(
                                 onCancel = { viewModel.cancelReconnect() },
                                 onRetry = { viewModel.retryConnection() },
                                 onRefreshDevices = { viewModel.refreshPairedDevices() },
+                                onOpenBluetoothSettings = {
+                                    val intent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                    if (intent.resolveActivity(context.packageManager) != null) {
+                                        context.startActivity(intent)
+                                    }
+                                },
                                 connectionFailure = uiState.connectionFailure,
                                 status = uiState.atzInfo,
                                 isConnecting = uiState.isConnecting,

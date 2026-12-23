@@ -49,6 +49,7 @@ fun BluetoothScreen(
     onCancel: () -> Unit,
     onRetry: () -> Unit = {},
     onRefreshDevices: () -> Unit = {},
+    onOpenBluetoothSettings: () -> Unit = {},
     connectionFailure: ConnectionFailure? = null,
     status: String = "",
     isConnecting: Boolean = false,
@@ -72,21 +73,51 @@ fun BluetoothScreen(
         }
 
         if (!isBluetoothEnabled) {
-            Text(
-                text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_disabled),
-                color = colors.onBackground,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp)
-            )
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                Text(
+                    text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_disabled),
+                    color = colors.onBackground
+                )
+                Text(
+                    text = stringResource(
+                        com.jefflabonte.versa_hud.R.string.bluetooth_enable_pairing_guidance
+                    ),
+                    color = colors.onBackground,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Button(
+                    onClick = onOpenBluetoothSettings,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_open_settings))
+                }
+            }
         } else if (pairedDevices.isEmpty()) {
-            Text(
-                text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_no_paired_devices),
-                color = colors.onBackground,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp)
-            )
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                Text(
+                    text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_no_paired_devices),
+                    color = colors.onBackground
+                )
+                Text(
+                    text = stringResource(
+                        com.jefflabonte.versa_hud.R.string.bluetooth_pairing_guidance
+                    ),
+                    color = colors.onBackground,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Button(
+                    onClick = onOpenBluetoothSettings,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_open_settings))
+                }
+            }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(pairedDevices, key = { it.address }) { device ->

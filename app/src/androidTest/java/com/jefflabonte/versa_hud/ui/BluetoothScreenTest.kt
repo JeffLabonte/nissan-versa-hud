@@ -120,4 +120,45 @@ class BluetoothScreenTest {
         composeRule.onNodeWithText("Refresh devices").performClick()
         composeRule.waitUntil { retried && refreshed }
     }
+
+    @Test
+    fun disabledBluetoothShowsSettingsActionAndGuidance() {
+        var openedSettings = false
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = emptyList(),
+                onDeviceSelected = {},
+                onCancel = {},
+                onOpenBluetoothSettings = { openedSettings = true },
+                isBluetoothEnabled = false
+            )
+        }
+
+        composeRule.onNodeWithText("Bluetooth is turned off. Enable it to select an OBD-II device.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Open Bluetooth settings").performClick()
+        composeRule.waitUntil { openedSettings }
+    }
+
+    @Test
+    fun emptyDevicesShowsPairingGuidanceSettingsAndRefreshActions() {
+        var openedSettings = false
+        var refreshed = false
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = emptyList(),
+                onDeviceSelected = {},
+                onCancel = {},
+                onOpenBluetoothSettings = { openedSettings = true },
+                onRefreshDevices = { refreshed = true }
+            )
+        }
+
+        composeRule.onNodeWithText(
+            "Pair your OBD-II adapter in Bluetooth settings, then return here and refresh the device list."
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("Open Bluetooth settings").performClick()
+        composeRule.onNodeWithText("Refresh devices").performClick()
+        composeRule.waitUntil { openedSettings && refreshed }
+    }
 }
