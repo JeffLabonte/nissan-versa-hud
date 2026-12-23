@@ -42,6 +42,8 @@ Sometimes you need to do something that *isn't* just drawing UI, like starting a
 - **Compose**: `LaunchedEffect` runs code in a coroutine scoped to the UI's lifecycle. It restarts if its "keys" (the variables passed to it) change.
 
 In Open Car HUD, we use this to:
-1.  Automatically hide the navigation bar after 5 seconds of inactivity.
+1.  Automatically hide the navigation suite after 3 seconds on the dashboard.
+    The dashboard keeps a persistent, labelled menu button visible so the
+    navigation can always be restored without tapping the metric display.
 2.  Dim the screen when the car is off (Dormant mode).
 3.  Transition to the Summary screen when the car stops.

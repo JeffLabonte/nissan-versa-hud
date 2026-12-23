@@ -58,6 +58,8 @@ import com.jefflabonte.versa_hud.ui.theme.VersahudTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 
+internal const val DASHBOARD_NAV_AUTO_HIDE_DELAY_MS = 3000L
+
 /**
  * The main activity for VersaHUD.
  *
@@ -138,7 +140,7 @@ fun VersahudApp(
     LaunchedEffect(uiState.currentDestination, uiState.showNav) {
         if (uiState.currentDestination == AppDestinations.DASHBOARD && uiState.showNav) {
             // Auto-hide the nav suite while driving to minimize distraction.
-            delay(3000)
+            delay(DASHBOARD_NAV_AUTO_HIDE_DELAY_MS)
             viewModel.hideNav()
         }
     }

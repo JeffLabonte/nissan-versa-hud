@@ -84,7 +84,9 @@ class DashboardScreenTest {
             DashboardScreen(context = connectedContext, onToggleNav = { toggled = true })
         }
 
-        composeRule.onNodeWithContentDescription("Show or hide navigation menu").performClick()
+        composeRule.onNodeWithContentDescription("Show or hide navigation menu")
+            .assertIsDisplayed()
+            .performClick()
         composeRule.waitUntil { toggled }
         assertTrue(toggled)
     }
