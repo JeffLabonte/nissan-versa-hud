@@ -16,7 +16,7 @@ hilt = "2.60.1"
 hiltNavigationCompose = "1.2.0"
 junit5 = "5.11.0"
 junit5Launcher = "1.11.0"
-mockk = "1.13.13"
+mockk = "1.14.13"
 turbine = "1.2.0"
 ksp = "2.3.12"
 
