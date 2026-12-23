@@ -16,6 +16,15 @@ import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+internal fun validateFuelTankCapacityLiters(capacityLiters: Double?) {
+    require(
+        capacityLiters == null ||
+            (capacityLiters.isFinite() && capacityLiters > 0.0)
+    ) {
+        "Fuel tank capacity must be finite and greater than zero"
+    }
+}
+
 @Singleton
 class DataStoreSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
@@ -41,6 +50,8 @@ class DataStoreSettingsRepository @Inject constructor(
     }
 
     override suspend fun saveFuelTankCapacityLiters(capacityLiters: Double?) {
+        validateFuelTankCapacityLiters(capacityLiters)
+
         context.dataStore.edit { preferences ->
             if (capacityLiters == null) {
                 preferences.remove(FUEL_TANK_CAPACITY_LITERS)
