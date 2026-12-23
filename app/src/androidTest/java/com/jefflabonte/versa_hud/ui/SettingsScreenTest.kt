@@ -1,17 +1,20 @@
 package com.jefflabonte.versa_hud.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.CollectionLoadStatus
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -155,5 +158,36 @@ class SettingsScreenTest {
         field.performImeAction()
 
         assertEquals(listOf(null), savedValues)
+    }
+
+    @Test
+    fun loadingHistoryShowsProgressInsteadOfEmptyState() {
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                savedTripsLoadStatus = CollectionLoadStatus.LOADING
+            )
+        }
+
+        composeRule.onNodeWithText("Loading saved trips…").assertIsDisplayed()
+        composeRule.onAllNodesWithText("No saved trips found").assertCountEquals(0)
+    }
+
+    @Test
+    fun failedHistoryLoadOffersRetry() {
+        var retried = false
+        composeRule.setContent {
+            SettingsScreen(
+                savedTrips = emptyList(),
+                onDeleteTrip = {},
+                savedTripsLoadStatus = CollectionLoadStatus.ERROR,
+                onRetrySavedTrips = { retried = true }
+            )
+        }
+
+        composeRule.onNodeWithText("Saved trips could not be loaded.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.waitUntil { retried }
     }
 }

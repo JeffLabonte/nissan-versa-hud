@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,10 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.DeviceUi
 import com.jefflabonte.versa_hud.ConnectionFailure
+import com.jefflabonte.versa_hud.CollectionLoadStatus
 import com.jefflabonte.versa_hud.ui.theme.ConnectionGray
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +57,8 @@ fun BluetoothScreen(
     connectionFailure: ConnectionFailure? = null,
     status: String = "",
     isConnecting: Boolean = false,
-    isBluetoothEnabled: Boolean = true
+    isBluetoothEnabled: Boolean = true,
+    pairedDevicesLoadStatus: CollectionLoadStatus = CollectionLoadStatus.LOADED
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -95,6 +100,29 @@ fun BluetoothScreen(
                     Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_open_settings))
                 }
             }
+        } else if (pairedDevicesLoadStatus == CollectionLoadStatus.LOADING) {
+            LoadingMessage(
+                message = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_loading_devices)
+            )
+        } else if (pairedDevicesLoadStatus == CollectionLoadStatus.ERROR) {
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                Text(
+                    text = stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_load_failed),
+                    color = colors.error,
+                    modifier = Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                )
+                Button(
+                    onClick = onRefreshDevices,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_retry))
+                }
+            }
         } else if (pairedDevices.isEmpty()) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                 Text(
@@ -117,6 +145,7 @@ fun BluetoothScreen(
                 ) {
                     Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_open_settings))
                 }
+
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
@@ -203,6 +232,24 @@ fun BluetoothScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LoadingMessage(message: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.semantics {
+                contentDescription = message
+            }
+        )
+        Text(message)
     }
 }
 

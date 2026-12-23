@@ -24,6 +24,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -128,6 +129,46 @@ class VersahudViewModelTest {
         vm.savedTrips.test {
             assertEquals(0, awaitItem().size) // stateIn's initial value
             assertEquals(1, awaitItem().size) // repository emission
+        }
+    }
+
+    @Test
+    fun `paired device load exposes error and retry reloads devices`() = runTest(testDispatcher) {
+        every { bluetoothDeviceSource.pairedDevices() } throws IllegalStateException("discovery failed")
+        viewModel.onPermissionsResult(true)
+        advanceUntilIdle()
+
+        assertEquals(CollectionLoadStatus.ERROR, viewModel.uiState.value.pairedDevicesLoadStatus)
+
+        every { bluetoothDeviceSource.pairedDevices() } returns listOf(testDevice)
+        viewModel.refreshPairedDevices()
+        advanceUntilIdle()
+
+        assertEquals(CollectionLoadStatus.LOADED, viewModel.uiState.value.pairedDevicesLoadStatus)
+        assertEquals("AA:BB:CC:DD:EE:FF", viewModel.uiState.value.pairedDevices.first().address)
+    }
+
+    @Test
+    fun `saved trip load exposes error and retry reloads history`() = runTest(testDispatcher) {
+        every { tripRepository.getAllTrips() } returns flow {
+            throw IllegalStateException("history failed")
+        }
+        val vm = createViewModel()
+        vm.savedTripsState.test {
+            assertEquals(CollectionLoadStatus.LOADING, awaitItem().status)
+            advanceUntilIdle()
+            assertEquals(CollectionLoadStatus.ERROR, awaitItem().status)
+
+            every { tripRepository.getAllTrips() } returns flowOf(
+                listOf(TripData(id = 8, distanceKm = 4.0))
+            )
+            vm.refreshSavedTrips()
+            advanceUntilIdle()
+
+            val loaded = awaitItem()
+            assertEquals(CollectionLoadStatus.LOADING, loaded.status)
+            assertEquals(CollectionLoadStatus.LOADED, awaitItem().status)
+            assertEquals(8, vm.savedTripsState.value.items.single().id)
         }
     }
 

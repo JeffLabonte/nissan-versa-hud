@@ -24,6 +24,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,9 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.jefflabonte.versa_hud.domain.model.TripData
+import com.jefflabonte.versa_hud.CollectionLoadStatus
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
 import java.text.SimpleDateFormat
@@ -60,7 +64,9 @@ fun SettingsScreen(
     savedTrips: List<TripData>,
     onDeleteTrip: (TripData) -> Unit,
     fuelTankCapacityLiters: Double? = null,
-    onFuelTankCapacityChanged: (Double?) -> Unit = {}
+    onFuelTankCapacityChanged: (Double?) -> Unit = {},
+    savedTripsLoadStatus: CollectionLoadStatus = CollectionLoadStatus.LOADED,
+    onRetrySavedTrips: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
@@ -88,6 +94,9 @@ fun SettingsScreen(
     )
     val tripDeletedMessage = stringResource(
         com.jefflabonte.versa_hud.R.string.trip_deleted
+    )
+    val loadingTripsMessage = stringResource(
+        com.jefflabonte.versa_hud.R.string.saved_trips_loading
     )
 
     LaunchedEffect(fuelTankCapacityLiters) {
@@ -195,7 +204,46 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        if (savedTrips.isEmpty()) {
+        if (savedTripsLoadStatus == CollectionLoadStatus.LOADING) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            contentDescription = loadingTripsMessage
+                        }
+                    )
+                    Text(
+                        stringResource(com.jefflabonte.versa_hud.R.string.saved_trips_loading),
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
+            }
+        } else if (savedTripsLoadStatus == CollectionLoadStatus.ERROR) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(com.jefflabonte.versa_hud.R.string.saved_trips_load_failed),
+                        color = colors.error,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    )
+                    Button(
+                        onClick = onRetrySavedTrips,
+                        modifier = Modifier.padding(top = 12.dp)
+                    ) {
+                        Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_retry))
+                    }
+                }
+            }
+        } else if (savedTrips.isEmpty()) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(stringResource(com.jefflabonte.versa_hud.R.string.saved_trips_empty), color = HudMuted)
             }

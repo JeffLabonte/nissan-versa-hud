@@ -20,6 +20,8 @@
     <string name="bluetooth_open_settings">Open Bluetooth settings</string>
     <string name="bluetooth_stop_connection">Stop Connection</string>
     <string name="bluetooth_refresh_devices">Refresh devices</string>
+    <string name="bluetooth_loading_devices">Loading paired devices…</string>
+    <string name="bluetooth_load_failed">Paired devices could not be loaded.</string>
     <string name="bluetooth_retry">Retry</string>
     <string name="bluetooth_failure_pairing">Pair this adapter in Bluetooth settings, grant permissions, then try again.</string>
     <string name="bluetooth_failure_timeout">The adapter did not respond in time. Check that it is powered on and try again.</string>
@@ -53,6 +55,8 @@
     <string name="offline_device">Device: %1$s</string>
     <string name="saved_trips">Saved Trips</string>
     <string name="saved_trips_empty">No saved trips found</string>
+    <string name="saved_trips_loading">Loading saved trips…</string>
+    <string name="saved_trips_load_failed">Saved trips could not be loaded.</string>
     <string name="fuel_tank_capacity">Fuel tank capacity</string>
     <string name="fuel_tank_capacity_label">Capacity (litres)</string>
     <string name="fuel_tank_capacity_help">Used only when fuel-rate telemetry is unavailable. Leave blank to disable.</string>

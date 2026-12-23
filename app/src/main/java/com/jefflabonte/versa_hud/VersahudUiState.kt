@@ -21,6 +21,12 @@ enum class ConnectionFailure {
     UNKNOWN
 }
 
+enum class CollectionLoadStatus {
+    LOADING,
+    LOADED,
+    ERROR
+}
+
 /**
  * UI-facing model for a paired Bluetooth device. Keeps framework types
  * (BluetoothDevice) out of the composable layer.
@@ -50,6 +56,8 @@ data class VersahudUiState(
     val permissionsGranted: Boolean = false,
     val bluetoothEnabled: Boolean = true,
     val pairedDevices: List<DeviceUi> = emptyList(),
+    val pairedDevicesLoadStatus: CollectionLoadStatus = CollectionLoadStatus.LOADING,
+    val pairedDevicesLoadError: Boolean = false,
     val fuelTankCapacityLiters: Double? = null
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE

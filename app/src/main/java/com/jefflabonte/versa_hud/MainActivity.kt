@@ -272,7 +272,8 @@ fun VersahudApp(
                                 connectionFailure = uiState.connectionFailure,
                                 status = uiState.atzInfo,
                                 isConnecting = uiState.isConnecting,
-                                isBluetoothEnabled = uiState.bluetoothEnabled
+                                isBluetoothEnabled = uiState.bluetoothEnabled,
+                                pairedDevicesLoadStatus = uiState.pairedDevicesLoadStatus
                             )
                         } else {
                             PermissionPrompt(
@@ -297,12 +298,14 @@ fun VersahudApp(
                         atzInfo = uiState.atzInfo
                     )
                     AppDestinations.SETTINGS -> {
-                        val savedTrips by viewModel.savedTrips.collectAsStateWithLifecycle()
+                        val savedTripsState by viewModel.savedTripsState.collectAsStateWithLifecycle()
                         SettingsScreen(
-                            savedTrips = savedTrips,
+                            savedTrips = savedTripsState.items,
                             onDeleteTrip = { viewModel.deleteTrip(it) },
                             fuelTankCapacityLiters = uiState.fuelTankCapacityLiters,
-                            onFuelTankCapacityChanged = viewModel::setFuelTankCapacityLiters
+                            onFuelTankCapacityChanged = viewModel::setFuelTankCapacityLiters,
+                            savedTripsLoadStatus = savedTripsState.status,
+                            onRetrySavedTrips = viewModel::refreshSavedTrips
                         )
                     }
                 }

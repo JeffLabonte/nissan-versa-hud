@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jefflabonte.versa_hud.DeviceUi
 import com.jefflabonte.versa_hud.ConnectionFailure
+import com.jefflabonte.versa_hud.CollectionLoadStatus
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -160,5 +161,38 @@ class BluetoothScreenTest {
         composeRule.onNodeWithText("Open Bluetooth settings").performClick()
         composeRule.onNodeWithText("Refresh devices").performClick()
         composeRule.waitUntil { openedSettings && refreshed }
+    }
+
+    @Test
+    fun loadingDevicesShowsProgressInsteadOfEmptyState() {
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = emptyList(),
+                onDeviceSelected = {},
+                onCancel = {},
+                pairedDevicesLoadStatus = CollectionLoadStatus.LOADING
+            )
+        }
+
+        composeRule.onNodeWithText("Loading paired devices…").assertIsDisplayed()
+        composeRule.onAllNodesWithText("No paired OBD-II devices found.").assertCountEquals(0)
+    }
+
+    @Test
+    fun failedDeviceLoadOffersRetry() {
+        var retried = false
+        composeRule.setContent {
+            BluetoothScreen(
+                pairedDevices = emptyList(),
+                onDeviceSelected = {},
+                onCancel = {},
+                onRefreshDevices = { retried = true },
+                pairedDevicesLoadStatus = CollectionLoadStatus.ERROR
+            )
+        }
+
+        composeRule.onNodeWithText("Paired devices could not be loaded.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.waitUntil { retried }
     }
 }

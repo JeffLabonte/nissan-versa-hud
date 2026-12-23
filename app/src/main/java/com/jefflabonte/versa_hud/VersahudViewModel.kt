@@ -30,6 +30,11 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 
+data class CollectionUiState<T>(
+    val status: CollectionLoadStatus,
+    val items: List<T> = emptyList()
+)
+
 @HiltViewModel
 class VersahudViewModel @Inject constructor(
     private val getObdMetricsUseCase: GetObdMetricsUseCase,
@@ -56,7 +61,32 @@ class VersahudViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(VersahudUiState())
     val uiState: StateFlow<VersahudUiState> = _uiState.asStateFlow()
 
-    val savedTrips: StateFlow<List<TripData>> = tripRepository.getAllTrips()
+    private val savedTripsRefresh = MutableStateFlow(0)
+    val savedTripsState: StateFlow<CollectionUiState<TripData>> = savedTripsRefresh
+        .flatMapLatest {
+            tripRepository.getAllTrips()
+                .map { trips ->
+                    CollectionUiState(
+                        status = CollectionLoadStatus.LOADED,
+                        items = trips
+                    )
+                }
+                .onStart {
+                    emit(CollectionUiState(status = CollectionLoadStatus.LOADING))
+                }
+                .catch {
+                    emit(CollectionUiState(status = CollectionLoadStatus.ERROR))
+                }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            CollectionUiState(status = CollectionLoadStatus.LOADING)
+        )
+
+    /** Compatibility projection for callers that only need the loaded trip list. */
+    val savedTrips: StateFlow<List<TripData>> = savedTripsState
+        .map { it.items }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var connectionJob: Job? = null
@@ -141,22 +171,46 @@ class VersahudViewModel @Inject constructor(
 
     fun refreshPairedDevices() {
         if (!_uiState.value.permissionsGranted) return
+        _uiState.update {
+            it.copy(
+                pairedDevicesLoadStatus = CollectionLoadStatus.LOADING,
+                pairedDevicesLoadError = false
+            )
+        }
         viewModelScope.launch(ioDispatcher) {
-            val bluetoothEnabled = bluetoothDeviceSource.isEnabled()
-            val devices = if (bluetoothEnabled) {
-                bluetoothDeviceSource.pairedDevices()
-                    .map { DeviceUi(address = it.address, name = bluetoothDeviceSource.displayName(it)) }
-            } else {
-                emptyList()
-            }
-            _uiState.update {
-                it.copy(
-                    bluetoothEnabled = bluetoothEnabled,
-                    pairedDevices = devices,
-                    connectionFailure = null
-                )
+            runCatching {
+                val bluetoothEnabled = bluetoothDeviceSource.isEnabled()
+                val devices = if (bluetoothEnabled) {
+                    bluetoothDeviceSource.pairedDevices()
+                        .map { DeviceUi(address = it.address, name = bluetoothDeviceSource.displayName(it)) }
+                } else {
+                    emptyList()
+                }
+                bluetoothEnabled to devices
+            }.onSuccess { (bluetoothEnabled, devices) ->
+                _uiState.update {
+                    it.copy(
+                        bluetoothEnabled = bluetoothEnabled,
+                        pairedDevices = devices,
+                        pairedDevicesLoadStatus = CollectionLoadStatus.LOADED,
+                        pairedDevicesLoadError = false,
+                        connectionFailure = null
+                    )
+                }
+            }.onFailure {
+                _uiState.update {
+                    it.copy(
+                        pairedDevices = emptyList(),
+                        pairedDevicesLoadStatus = CollectionLoadStatus.ERROR,
+                        pairedDevicesLoadError = true
+                    )
+                }
             }
         }
+    }
+
+    fun refreshSavedTrips() {
+        savedTripsRefresh.update { it + 1 }
     }
 
     // endregion
