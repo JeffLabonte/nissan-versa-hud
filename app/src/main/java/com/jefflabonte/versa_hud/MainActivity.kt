@@ -2,9 +2,12 @@ package com.jefflabonte.versa_hud
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.core.app.ActivityCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -103,10 +107,13 @@ fun VersahudApp(
     viewModel: VersahudViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val activity = context as? ComponentActivity
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val adaptiveInfo = currentWindowAdaptiveInfo()
     var showStartupSplash by remember { mutableStateOf(true) }
+    var permanentlyDenied by remember { mutableStateOf(false) }
+    var permissionRequestAttempted by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(1200)
@@ -116,13 +123,27 @@ fun VersahudApp(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        viewModel.onPermissionsResult(result.values.all { it })
+        val granted = result.values.all { it }
+        viewModel.onPermissionsResult(granted)
+        permanentlyDenied = if (granted) {
+            false
+        } else {
+            permissionRequestAttempted && activity?.let { currentActivity ->
+                requiredPermissions().any { permission ->
+                    result[permission] == false &&
+                        !ActivityCompat.shouldShowRequestPermissionRationale(currentActivity, permission)
+                }
+            } == true
+        }
     }
 
     LaunchedEffect(Unit) {
         val granted = context.hasRequiredPermissions()
         viewModel.onPermissionsResult(granted)
-        if (!granted) {
+        if (granted) {
+            permanentlyDenied = false
+        } else {
+            permissionRequestAttempted = true
             permissionLauncher.launch(requiredPermissions())
         }
     }
@@ -130,7 +151,11 @@ fun VersahudApp(
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onPermissionsResult(context.hasRequiredPermissions())
+                val granted = context.hasRequiredPermissions()
+                viewModel.onPermissionsResult(granted)
+                if (granted) {
+                    permanentlyDenied = false
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -239,9 +264,21 @@ fun VersahudApp(
                                 isBluetoothEnabled = uiState.bluetoothEnabled
                             )
                         } else {
-                            PermissionPrompt(onGrant = {
-                                permissionLauncher.launch(requiredPermissions())
-                            })
+                            PermissionPrompt(
+                                permanentlyDenied = permanentlyDenied,
+                                onGrant = {
+                                    permissionRequestAttempted = true
+                                    permissionLauncher.launch(requiredPermissions())
+                                },
+                                onOpenSettings = {
+                                    context.startActivity(
+                                        Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:${context.packageName}")
+                                        )
+                                    )
+                                }
+                            )
                         }
                     }
                     AppDestinations.SUMMARY -> InfoScreen(
@@ -284,7 +321,11 @@ private fun StartupSplash() {
 }
 
 @Composable
-private fun PermissionPrompt(onGrant: () -> Unit) {
+private fun PermissionPrompt(
+    permanentlyDenied: Boolean,
+    onGrant: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -295,8 +336,27 @@ private fun PermissionPrompt(onGrant: () -> Unit) {
     ) {
         Text(stringResource(R.string.permission_required), color = colors.onBackground)
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onGrant) {
-            Text(stringResource(R.string.grant_permissions))
+        Text(
+            text = stringResource(
+                if (permanentlyDenied) {
+                    R.string.permission_permanently_denied
+                } else {
+                    R.string.permission_bluetooth_rationale
+                }
+            ),
+            color = colors.onBackground
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = if (permanentlyDenied) onOpenSettings else onGrant) {
+            Text(
+                stringResource(
+                    if (permanentlyDenied) {
+                        R.string.open_app_settings
+                    } else {
+                        R.string.grant_permissions
+                    }
+                )
+            )
         }
     }
 }
