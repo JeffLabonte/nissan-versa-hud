@@ -41,3 +41,24 @@ val Typography = Typography(
         letterSpacing = 0.8.sp
     )
 )
+
+val Typography.hudSpeed: TextStyle
+    get() = headlineLarge.copy(fontWeight = FontWeight.Bold)
+
+val Typography.hudSpeedUnit: TextStyle
+    get() = titleLarge.copy(
+        fontSize = 24.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+
+val Typography.hudStatus: TextStyle
+    get() = labelSmall
+
+val Typography.hudStaleMessage: TextStyle
+    get() = titleMedium
+
+val Typography.hudTripSummary: TextStyle
+    get() = labelSmall
+
+val Typography.hudMetric: TextStyle
+    get() = bodyMedium

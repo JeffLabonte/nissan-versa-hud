@@ -33,10 +33,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.jefflabonte.versa_hud.ConnectionStatus
 import com.jefflabonte.versa_hud.DashboardContext
@@ -47,6 +48,12 @@ import com.jefflabonte.versa_hud.ui.theme.ConnectionRed
 import com.jefflabonte.versa_hud.ui.theme.ConnectionYellow
 import com.jefflabonte.versa_hud.ui.theme.HudAccent
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
+import com.jefflabonte.versa_hud.ui.theme.hudMetric
+import com.jefflabonte.versa_hud.ui.theme.hudSpeed
+import com.jefflabonte.versa_hud.ui.theme.hudSpeedUnit
+import com.jefflabonte.versa_hud.ui.theme.hudStatus
+import com.jefflabonte.versa_hud.ui.theme.hudStaleMessage
+import com.jefflabonte.versa_hud.ui.theme.hudTripSummary
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -176,10 +183,7 @@ private fun DashboardContent(
         contentAlignment = Alignment.Center
     ) {
         val density = LocalDensity.current
-        val speedFontSize = (
-            minOf(maxWidth.value * 0.28f, maxHeight.value * 0.22f) /
-                density.fontScale
-            ).coerceIn(48f, 116f).sp
+        val speedFontSize = adaptiveSpeedFontSize(maxWidth, maxHeight, density.fontScale)
 
         Row(
             modifier = Modifier
@@ -212,7 +216,7 @@ private fun DashboardContent(
                 Text(
                     text = statusText,
                     color = colors.onBackground,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.hudStatus,
                     maxLines = 1
                 )
             }
@@ -231,7 +235,7 @@ private fun DashboardContent(
                 Text(
                     text = staleMessage,
                     color = colors.onBackground,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.hudStaleMessage,
                     modifier = Modifier.semantics {
                         contentDescription = staleMessage
                     }
@@ -242,8 +246,7 @@ private fun DashboardContent(
             } else {
                 Text(
                     text = speedText,
-                    fontSize = speedFontSize,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.hudSpeed.copy(fontSize = speedFontSize),
                     color = colors.onBackground,
                     modifier = Modifier.semantics {
                         contentDescription = speedDescription
@@ -252,13 +255,11 @@ private fun DashboardContent(
             }
             Text(
                 text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_speed_unit),
-                fontSize = 24.sp,
+                style = MaterialTheme.typography.hudSpeedUnit,
                 color = HudAccent,
-                fontWeight = FontWeight.SemiBold
             )
             TripMetricsContent(tripMetrics)
         }
-
     }
 }
 
@@ -289,7 +290,7 @@ private fun TripMetricsContent(metrics: TripMetrics) {
         ) {
             Text(
                 text = stringResource(com.jefflabonte.versa_hud.R.string.dashboard_trip_summary),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.hudTripSummary,
                 color = HudMuted
             )
             Text(
@@ -298,7 +299,7 @@ private fun TripMetricsContent(metrics: TripMetrics) {
                     fuelLevel
                 ),
                 color = colors.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.hudMetric,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -308,7 +309,7 @@ private fun TripMetricsContent(metrics: TripMetrics) {
                     String.format(format, "%.2f", metrics.distanceKm)
                 ),
                 color = colors.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.hudMetric,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -318,7 +319,7 @@ private fun TripMetricsContent(metrics: TripMetrics) {
                     formatElapsedTime(metrics.elapsedMillis)
                 ),
                 color = colors.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.hudMetric,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -328,7 +329,7 @@ private fun TripMetricsContent(metrics: TripMetrics) {
                     String.format(format, "%.1f", metrics.averageSpeedKmh)
                 ),
                 color = colors.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.hudMetric,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -338,12 +339,24 @@ private fun TripMetricsContent(metrics: TripMetrics) {
                     String.format(format, "%.2f", metrics.fuelConsumedLiters)
                 ),
                 color = colors.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.hudMetric,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
         }
+
     }
+}
+
+internal fun adaptiveSpeedFontSize(
+    maxWidth: Dp,
+    maxHeight: Dp,
+    fontScale: Float
+): TextUnit {
+    return (
+        minOf(maxWidth.value * 0.28f, maxHeight.value * 0.22f) /
+            fontScale
+        ).coerceIn(48f, 116f).sp
 }
 
 private fun elapsedTripMillis(tripData: TripData, endMillis: Long): Long {
