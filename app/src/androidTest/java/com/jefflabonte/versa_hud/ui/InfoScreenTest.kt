@@ -35,11 +35,16 @@ class InfoScreenTest {
         }
 
         composeRule.onNodeWithText("42.50 km").assertIsDisplayed()
-        composeRule.onNodeWithText("Average Speed").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Driving Time").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Fuel Consumed").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Coolant Temperature").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("ATZ Status").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Average Speed", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Driving Time", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Fuel Consumed", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Coolant Temperature", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("ATZ Status", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -49,7 +54,7 @@ class InfoScreenTest {
         }
 
         composeRule.onNodeWithText("0.00 km").assertIsDisplayed()
-        composeRule.onAllNodesWithText("--").assertCountEquals(3)
+        composeRule.onAllNodesWithText("--", useUnmergedTree = true).assertCountEquals(3)
         composeRule.onNodeWithText("Not Connected").assertIsDisplayed()
     }
 }

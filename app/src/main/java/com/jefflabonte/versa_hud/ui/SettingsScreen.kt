@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,8 +54,9 @@ import com.jefflabonte.versa_hud.domain.model.TripData
 import com.jefflabonte.versa_hud.CollectionLoadStatus
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
-import java.text.SimpleDateFormat
+import java.text.DateFormat
 import java.util.Date
+import java.text.NumberFormat
 import java.util.Locale
 
 /**
@@ -330,6 +334,7 @@ fun SettingsScreen(
 @Composable
 private fun TripItem(trip: TripData, onDelete: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0]
 
     Row(
         modifier = Modifier
@@ -351,28 +356,37 @@ private fun TripItem(trip: TripData, onDelete: () -> Unit) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = 2,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 TripStat(
                     label = stringResource(com.jefflabonte.versa_hud.R.string.trip_distance),
-                    value = String.format(
-                        Locale.US,
-                        stringResource(com.jefflabonte.versa_hud.R.string.trip_distance_value),
-                        trip.distanceKm
+                    modifier = Modifier.weight(1f),
+                    value = stringResource(
+                        com.jefflabonte.versa_hud.R.string.trip_distance_value,
+                        NumberFormat.getNumberInstance(locale).apply {
+                            minimumFractionDigits = 2
+                            maximumFractionDigits = 2
+                        }.format(trip.distanceKm)
                     )
                 )
                 TripStat(
                     label = stringResource(com.jefflabonte.versa_hud.R.string.trip_fuel),
-                    value = String.format(
-                        Locale.US,
-                        stringResource(com.jefflabonte.versa_hud.R.string.trip_fuel_value),
-                        trip.fuelConsumedLiters
+                    modifier = Modifier.weight(1f),
+                    value = stringResource(
+                        com.jefflabonte.versa_hud.R.string.trip_fuel_value,
+                        NumberFormat.getNumberInstance(locale).apply {
+                            minimumFractionDigits = 2
+                            maximumFractionDigits = 2
+                        }.format(trip.fuelConsumedLiters)
                     )
                 )
                 TripStat(
                     label = stringResource(com.jefflabonte.versa_hud.R.string.trip_coolant),
+                    modifier = Modifier.weight(1f),
                     value = trip.coolantTempCurrent ?: "--"
                 )
             }
@@ -395,14 +409,18 @@ private fun TripItem(trip: TripData, onDelete: () -> Unit) {
 
 private fun formatDate(timestamp: Long?, unknownDate: String): String {
     return timestamp?.let {
-        SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()).format(Date(it))
+        DateFormat.getDateTimeInstance(
+            DateFormat.MEDIUM,
+            DateFormat.SHORT,
+            Locale.getDefault()
+        ).format(Date(it))
     } ?: unknownDate
 }
 
 @Composable
-private fun TripStat(label: String, value: String) {
+private fun TripStat(label: String, value: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Column {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(color = HudMuted)

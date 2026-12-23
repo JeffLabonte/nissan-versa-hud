@@ -69,11 +69,22 @@
     <string name="trip_distance">Distance</string>
     <string name="trip_fuel">Fuel</string>
     <string name="trip_coolant">Coolant</string>
-    <string name="trip_distance_value">%.2f km</string>
-    <string name="trip_fuel_value">%.2f L</string>
+    <string name="trip_distance_value">%1$s km</string>
+    <string name="trip_fuel_value">%1$s L</string>
     <string name="trip_delete">Delete trip</string>
     <string name="trip_delete_title">Delete saved trip?</string>
     <string name="trip_delete_message">This trip will be permanently deleted.</string>
     <string name="trip_deleted">Trip deleted.</string>
     <string name="trip_unknown_date">Unknown Date</string>
+    <string name="info_trip_distance">Trip Distance</string>
+    <string name="info_average_speed">Average Speed</string>
+    <string name="info_driving_time">Driving Time</string>
+    <string name="info_fuel_consumed">Fuel Consumed</string>
+    <string name="info_fuel_level">Fuel Level</string>
+    <string name="info_coolant_temperature">Coolant Temperature</string>
+    <string name="info_coolant_temperature_start">Coolant Temp Start</string>
+    <string name="info_atz_status">ATZ Status</string>
+    <string name="info_placeholder">--</string>
+    <string name="info_distance_value">%1$s km</string>
+    <string name="info_fuel_level_value">%1$s%%</string>
 </resources>

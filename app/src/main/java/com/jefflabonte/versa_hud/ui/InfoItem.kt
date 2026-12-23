@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jefflabonte.versa_hud.ui.theme.HudMuted
 
@@ -16,9 +17,12 @@ import com.jefflabonte.versa_hud.ui.theme.HudMuted
  * clean, dark-themed manner.
  */
 @Composable
-fun InfoItem(label: String, value: String) {
+fun InfoItem(label: String, value: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(color = HudMuted)
