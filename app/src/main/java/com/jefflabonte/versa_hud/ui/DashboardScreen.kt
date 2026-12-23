@@ -95,12 +95,16 @@ fun DashboardScreen(
         ConnectionStatus.OFFLINE -> stringResource(
             com.jefflabonte.versa_hud.R.string.connection_offline_reconnecting
         )
+        ConnectionStatus.RECONNECT_STOPPED -> stringResource(
+            com.jefflabonte.versa_hud.R.string.connection_reconnect_stopped
+        )
         ConnectionStatus.CONNECTED -> context.connectedDeviceName
             ?: stringResource(com.jefflabonte.versa_hud.R.string.connection_connected)
     }
     val statusColor = when (context.connectionStatus) {
         ConnectionStatus.DISCONNECTED -> ConnectionRed
-        ConnectionStatus.CONNECTING, ConnectionStatus.OFFLINE -> ConnectionYellow
+        ConnectionStatus.CONNECTING, ConnectionStatus.OFFLINE,
+        ConnectionStatus.RECONNECT_STOPPED -> ConnectionYellow
         ConnectionStatus.STALE -> ConnectionGray
         ConnectionStatus.CONNECTED -> ConnectionGreen
     }

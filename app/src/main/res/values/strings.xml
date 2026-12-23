@@ -43,9 +43,12 @@
     <string name="connection_connecting">CONNECTING</string>
     <string name="connection_stale">STALE</string>
     <string name="connection_offline_reconnecting">OFFLINE - RECONNECTING</string>
+    <string name="connection_reconnect_stopped">CONNECTION LOST</string>
     <string name="connection_connected">CONNECTED</string>
     <string name="offline_connection_lost">CONNECTION LOST</string>
     <string name="offline_attempting_reconnect">Attempting to reconnect...</string>
+    <string name="offline_reconnect_stopped">Reconnect stopped. Choose an action to continue.</string>
+    <string name="offline_choose_device">Choose device</string>
     <string name="cancel">Cancel</string>
     <string name="offline_device">Device: %1$s</string>
     <string name="saved_trips">Saved Trips</string>

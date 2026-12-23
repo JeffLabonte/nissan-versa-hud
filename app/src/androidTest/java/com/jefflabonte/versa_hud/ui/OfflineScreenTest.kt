@@ -19,33 +19,53 @@ class OfflineScreenTest {
     @Test
     fun showsConnectionLostAndDeviceName() {
         composeRule.setContent {
-            OfflineScreen(deviceName = "ELM327", onCancel = {})
+            OfflineScreen(deviceName = "ELM327", onRetry = {}, onChooseDevice = {})
         }
 
         composeRule.onNodeWithText("CONNECTION LOST").assertIsDisplayed()
         composeRule.onNodeWithText("Attempting to reconnect...").assertIsDisplayed()
         composeRule.onNodeWithText("Device: ELM327").assertIsDisplayed()
-        composeRule.onNodeWithText("Cancel").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").assertIsDisplayed()
+        composeRule.onNodeWithText("Choose device").assertIsDisplayed()
     }
 
     @Test
     fun cancelInvokesCallback() {
-        var cancelled = false
+        var retried = false
         composeRule.setContent {
-            OfflineScreen(deviceName = null, onCancel = { cancelled = true })
+            OfflineScreen(deviceName = null, onRetry = { retried = true }, onChooseDevice = {})
         }
 
-        composeRule.onNodeWithText("Cancel").performClick()
-        composeRule.waitUntil { cancelled }
-        assertEquals(true, cancelled)
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.waitUntil { retried }
+        assertEquals(true, retried)
     }
 
     @Test
     fun hidesDeviceLineWhenUnknown() {
         composeRule.setContent {
-            OfflineScreen(deviceName = null, onCancel = {})
+            OfflineScreen(deviceName = null, onRetry = {}, onChooseDevice = {})
         }
 
         composeRule.onNodeWithText("CONNECTION LOST").assertIsDisplayed()
+    }
+
+    @Test
+    fun stoppedStateShowsRecoveryMessageAndChooseAction() {
+        var choseDevice = false
+        composeRule.setContent {
+            OfflineScreen(
+                deviceName = "ELM327",
+                isReconnecting = false,
+                onRetry = {},
+                onChooseDevice = { choseDevice = true }
+            )
+        }
+
+        composeRule.onNodeWithText("Reconnect stopped. Choose an action to continue.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Choose device").performClick()
+        composeRule.waitUntil { choseDevice }
+        assertEquals(true, choseDevice)
     }
 }

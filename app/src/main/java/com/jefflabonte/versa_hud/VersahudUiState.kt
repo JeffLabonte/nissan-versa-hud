@@ -10,7 +10,8 @@ enum class ConnectionStatus {
     CONNECTING,
     STALE,      // Physical link is up, but no data received recently
     CONNECTED,  // Physical link is up and receiving fresh data
-    OFFLINE     // Unexpected link loss during an active trip; auto-reconnecting
+    OFFLINE,    // Unexpected link loss during an active trip; auto-reconnecting
+    RECONNECT_STOPPED // Reconnect is no longer running and needs user action
 }
 
 enum class ConnectionFailure {
@@ -53,6 +54,9 @@ data class VersahudUiState(
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED || connectionStatus == ConnectionStatus.STALE
     val isConnecting: Boolean get() = connectionStatus == ConnectionStatus.CONNECTING
+    val isReconnectRecoveryVisible: Boolean
+        get() = connectionStatus == ConnectionStatus.OFFLINE ||
+            connectionStatus == ConnectionStatus.RECONNECT_STOPPED
 }
 
 /**

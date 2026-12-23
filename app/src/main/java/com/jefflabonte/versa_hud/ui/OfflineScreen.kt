@@ -28,7 +28,9 @@ import com.jefflabonte.versa_hud.ui.theme.ConnectionRed
 @Composable
 fun OfflineScreen(
     deviceName: String?,
-    onCancel: () -> Unit
+    isReconnecting: Boolean = true,
+    onRetry: () -> Unit,
+    onChooseDevice: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -51,15 +53,28 @@ fun OfflineScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = stringResource(com.jefflabonte.versa_hud.R.string.offline_attempting_reconnect),
+                text = stringResource(
+                    if (isReconnecting) {
+                        com.jefflabonte.versa_hud.R.string.offline_attempting_reconnect
+                    } else {
+                        com.jefflabonte.versa_hud.R.string.offline_reconnect_stopped
+                    }
+                ),
                 style = MaterialTheme.typography.bodyLarge.copy(color = colors.onBackground)
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = onCancel,
+                onClick = onRetry,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(stringResource(com.jefflabonte.versa_hud.R.string.cancel))
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.bluetooth_retry))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = onChooseDevice,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(stringResource(com.jefflabonte.versa_hud.R.string.offline_choose_device))
             }
             Spacer(modifier = Modifier.height(32.dp))
 

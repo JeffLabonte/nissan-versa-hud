@@ -232,10 +232,15 @@ fun VersahudApp(
                     .background(MaterialTheme.colorScheme.background)
             ) {
                 when {
-                // OFFLINE overlay: unexpected mid-trip link loss with auto-reconnect.
-                uiState.connectionStatus == ConnectionStatus.OFFLINE -> OfflineScreen(
+                // Keep recovery context visible until reconnect succeeds or the user chooses a device.
+                uiState.isReconnectRecoveryVisible -> OfflineScreen(
                     deviceName = uiState.connectedDeviceName,
-                    onCancel = { viewModel.cancelReconnect() }
+                    isReconnecting = uiState.connectionStatus == ConnectionStatus.OFFLINE,
+                    onRetry = { viewModel.retryConnection() },
+                    onChooseDevice = {
+                        viewModel.cancelReconnect()
+                        viewModel.setDestination(AppDestinations.CONNECT)
+                    }
                 )
                 else -> when (uiState.currentDestination) {
                     AppDestinations.DASHBOARD -> DashboardScreen(

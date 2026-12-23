@@ -69,6 +69,7 @@ class VersahudViewModel @Inject constructor(
     private var tripSaved = false
     private var lastConnectionDevice: BluetoothDevice? = null
     private var lastConnectionTarget: DeviceUi? = null
+    private var recoveryOverlayRequested = false
 
     init {
         Log.d(TAG, "ViewModel initialized")
@@ -235,6 +236,7 @@ class VersahudViewModel @Inject constructor(
         if (attempt != connectionAttempt) return
         if (result.isSuccess) {
             Log.i(TAG, "Connection successful")
+            recoveryOverlayRequested = false
             getObdMetricsUseCase.startMonitoring()
 
             _uiState.update {
@@ -250,10 +252,14 @@ class VersahudViewModel @Inject constructor(
         } else {
             Log.e(TAG, "Connection failed")
             _uiState.update { it.copy(
-                connectionStatus = ConnectionStatus.DISCONNECTED,
+                connectionStatus = if (recoveryOverlayRequested) {
+                    ConnectionStatus.RECONNECT_STOPPED
+                } else {
+                    ConnectionStatus.DISCONNECTED
+                },
                 atzInfo = "Not Connected",
                 connectionFailure = classifyConnectionFailure(result.exceptionOrNull()),
-                connectedDeviceName = null
+                connectedDeviceName = if (recoveryOverlayRequested) it.connectedDeviceName else null
             ) }
         }
     }
@@ -274,6 +280,7 @@ class VersahudViewModel @Inject constructor(
 
     /** User-initiated stop of any connect/reconnect attempt. */
     fun cancelReconnect() {
+        recoveryOverlayRequested = false
         connectionAttempt++
         connectionJob?.cancel()
         connectionJob = null
@@ -293,6 +300,7 @@ class VersahudViewModel @Inject constructor(
      */
     private fun startReconnectLoop() {
         if (reconnectJob?.isActive == true) return
+        recoveryOverlayRequested = true
         reconnectJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -301,7 +309,14 @@ class VersahudViewModel @Inject constructor(
                 )
             }
             while (isActive) {
-                val device = manageConnectionUseCase.getSavedDevice() ?: break
+                val device = runCatching {
+                    manageConnectionUseCase.getSavedDevice()
+                }.getOrNull() ?: break
+                lastConnectionDevice = device
+                lastConnectionTarget = DeviceUi(
+                    address = device.address,
+                    name = bluetoothDeviceSource.displayName(device)
+                )
                 Log.d(TAG, "Auto-reconnect attempt")
                 val result = connectionMutex.withLock {
                     manageConnectionUseCase.connect(device)
@@ -317,11 +332,17 @@ class VersahudViewModel @Inject constructor(
                             lastUpdateMillis = timeProvider.nowMillis()
                         )
                     }
+                    recoveryOverlayRequested = false
                     return@launch
                 }
                 delay(RECONNECT_DELAY_MS)
             }
-            _uiState.update { it.copy(connectionStatus = ConnectionStatus.DISCONNECTED) }
+            _uiState.update {
+                it.copy(
+                    connectionStatus = ConnectionStatus.RECONNECT_STOPPED,
+                    atzInfo = "Reconnect stopped"
+                )
+            }
         }
     }
 
@@ -357,6 +378,9 @@ class VersahudViewModel @Inject constructor(
     // region Navigation
 
     fun setDestination(destination: AppDestinations) {
+        if (destination == AppDestinations.CONNECT) {
+            recoveryOverlayRequested = false
+        }
         _uiState.update { it.copy(currentDestination = destination, showNav = true) }
     }
 

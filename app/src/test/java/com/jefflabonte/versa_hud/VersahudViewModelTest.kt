@@ -350,6 +350,52 @@ class VersahudViewModelTest {
         }
 
     @Test
+    fun `mid-trip link loss with no saved device remains visible as reconnect stopped`() =
+        runTest(testDispatcher) {
+            coEvery { manageConnectionUseCase.isConnected() } returns true
+            metricsFlow.value = ObdMetrics(rpm = 1500, speed = 20, fuelLevel = 60f, fuelRate = 10.0)
+            advanceUntilIdle()
+            testNowMillis += 1000L
+            metricsFlow.value = ObdMetrics(rpm = 1500, speed = 20, fuelLevel = 59f, fuelRate = 10.0)
+            advanceUntilIdle()
+
+            coEvery { manageConnectionUseCase.isConnected() } returns false
+            coEvery { manageConnectionUseCase.getSavedDevice() } returns null
+            metricsFlow.value = ObdMetrics(speed = null, rpm = null)
+            advanceUntilIdle()
+
+            assertEquals(
+                ConnectionStatus.RECONNECT_STOPPED,
+                viewModel.uiState.value.connectionStatus
+            )
+            assertTrue(viewModel.uiState.value.isReconnectRecoveryVisible)
+            coVerify { tripRepository.insertTrip(any()) }
+        }
+
+    @Test
+    fun `retry after reconnect stopped reuses the last reconnect device`() =
+        runTest(testDispatcher) {
+            coEvery { manageConnectionUseCase.isConnected() } returns true
+            metricsFlow.value = ObdMetrics(rpm = 1500, speed = 20, fuelLevel = 60f, fuelRate = 10.0)
+            advanceUntilIdle()
+
+            coEvery { manageConnectionUseCase.isConnected() } returns false
+            coEvery { manageConnectionUseCase.getSavedDevice() } returns testDevice
+            coEvery { manageConnectionUseCase.connect(testDevice) } returns Result.failure(Exception("nope"))
+            metricsFlow.value = ObdMetrics(speed = null, rpm = null)
+            advanceTimeBy(50L)
+
+            viewModel.retryConnection()
+            advanceUntilIdle()
+
+            coVerify(atLeast = 2) { manageConnectionUseCase.connect(testDevice) }
+            assertEquals(
+                ConnectionStatus.RECONNECT_STOPPED,
+                viewModel.uiState.value.connectionStatus
+            )
+        }
+
+    @Test
     fun `cancelReconnect stops OFFLINE reconnect loop and reports DISCONNECTED`() =
         runTest(testDispatcher) {
             // Enter OFFLINE mid-trip with an always-failing adapter.
